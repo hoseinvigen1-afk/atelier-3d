@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e13">
+<title>آتلیه سه‌بعدی پرو — هوش مصنوعی، MCP و مونتاژ GLB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0e13;--glass:rgba(15,19,27,.74);--glass-strong:rgba(12,16,23,.92);
+  --glass-light:rgba(255,255,255,.06);--border:rgba(255,255,255,.12);
+  --border-s:rgba(255,255,255,.22);--text:#f3f5f8;--muted:#98a4b8;
+  --accent:#e5b97a;--accent-soft:rgba(229,185,122,.16);--danger:#f07178;
+  --ok:#7fd6a4;--r:16px;--rs:11px;--tab-h:60px;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body,#app{margin:0;padding:0;width:100%;height:100vh;height:100dvh;min-height:360px;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Vazirmatn',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;font-size:13px;line-height:1.45}
+#app{position:relative;user-select:none}
+#viewport{position:absolute;inset:0;touch-action:none}
+#viewport canvas{display:block;width:100%;height:100%;outline:none}
+.glass{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--border)}
+
+.topbar{position:absolute;top:calc(9px + var(--st));left:10px;right:10px;z-index:22;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.topbar>*{pointer-events:auto}
+.brand-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;min-width:0;max-width:58%}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,#f5d8a8,#c89046);box-shadow:0 0 10px rgba(229,185,122,.7)}
+.brand-title{font-weight:700;font-size:12px;white-space:nowrap}
+.brand-sub{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--border);padding-right:7px}
+
+.btn{appearance:none;border:1px solid var(--border);background:var(--glass-light);color:var(--text);font-family:inherit;font-size:11.5px;font-weight:500;padding:6px 11px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:background .15s,border-color .15s,transform .1s;white-space:nowrap;text-decoration:none}
+.btn:hover{background:rgba(255,255,255,.11);border-color:var(--border-s)}
+.btn:active{transform:scale(.96)}
+.btn-accent{background:linear-gradient(135deg,rgba(229,185,122,.3),rgba(200,144,70,.2));border-color:rgba(229,185,122,.52);color:#fce9c8}
+.btn-danger{background:rgba(240,113,120,.14);border-color:rgba(240,113,120,.4);color:#ffb4b8}
+.btn-sm{padding:5px 9px;font-size:10.8px;border-radius:10px}
+.btn svg{width:14px;height:14px;flex-shrink:0}
+
+/* Transform Gizmo Toolbar */
+.xform-bar{position:absolute;top:calc(52px + var(--st));left:50%;transform:translateX(-50%);z-index:21;display:none;align-items:center;gap:4px;padding:4px 6px;border-radius:999px;max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
+.xform-bar::-webkit-scrollbar{display:none}
+.xform-bar.show{display:flex}
+.xbtn{border:1px solid transparent;background:transparent;color:var(--muted);font-family:inherit;font-size:10.6px;font-weight:500;padding:5px 8px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.xbtn svg{width:14px;height:14px}
+.xbtn:hover{color:var(--text);background:rgba(255,255,255,.07)}
+.xbtn.active{color:#fce9c8;background:var(--accent-soft);border-color:rgba(229,185,122,.45)}
+.xsep{width:1px;height:18px;background:var(--border);margin:0 2px;flex-shrink:0}
+
+/* Bottom Sheet */
+.sheet{position:absolute;left:10px;right:10px;bottom:calc(var(--tab-h) + 12px + var(--sb));z-index:25;max-width:590px;margin:0 auto;border-radius:18px;max-height:min(45dvh,340px);display:flex;flex-direction:column;overflow:hidden;transition:transform .22s ease,opacity .2s ease}
+.sheet.collapsed{transform:translateY(18px);opacity:0;pointer-events:none}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:7px 13px 6px;border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer;flex-shrink:0}
+.sheet-title{font-size:11.8px;font-weight:600;color:#f6ebd4}
+.pill{width:32px;height:4px;border-radius:99px;background:rgba(255,255,255,.22)}
+.sheet-body{padding:11px 13px 13px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+.pane{display:none}.pane.active{display:block}
+
+/* Tab Bar */
+.tabbar{position:absolute;left:10px;right:10px;bottom:calc(7px + var(--sb));z-index:30;height:var(--tab-h);max-width:590px;margin:0 auto;border-radius:18px;display:grid;grid-template-columns:repeat(5,1fr);padding:4px;gap:3px}
+.tbtn{border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:10.3px;font-weight:500;border-radius:13px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tbtn svg{width:17px;height:17px}
+.tbtn.active{background:var(--accent-soft);color:#fce9c8}
+
+/* Layouts */
+.row{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mt{margin-top:8px}
+.lbl{font-size:10.8px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;margin:0 0 5px}
+.badge{font-size:10px;color:#fce9c8;background:rgba(229,185,122,.14);padding:1px 6px;border-radius:6px;direction:ltr}
+
+.upload-zone{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:var(--rs);border:1px dashed rgba(229,185,122,.48);background:rgba(229,185,122,.06);cursor:pointer}
+.upload-zone:hover{background:rgba(229,185,122,.12)}
+.upload-zone strong{display:block;font-size:11.8px;color:#fce9c8}
+.upload-zone span{display:block;font-size:10.2px;color:var(--muted)}
+
+/* Hierarchy List */
+.layer-list{display:flex;flex-direction:column;gap:5px;margin-top:7px;max-height:145px;overflow-y:auto}
+.layer-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:10px;border:1px solid var(--border);background:var(--glass-light);cursor:pointer}
+.layer-item.active{border-color:var(--accent);background:var(--accent-soft)}
+.layer-name{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.layer-acts{display:flex;gap:3px;flex-shrink:0}
+.icon-act{width:24px;height:24px;border-radius:7px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:0;font-size:11px}
+.icon-act:hover{color:var(--text);border-color:var(--border-s)}
+.icon-act.del:hover{color:#ffb4b8;border-color:rgba(240,113,120,.5)}
+
+/* Assets Grid */
+.asset-cat{font-size:10.4px;color:var(--accent);margin:8px 0 4px;font-weight:600}
+.asset-cat:first-child{margin-top:0}
+.asset-btn{padding:7px 6px;border-radius:10px;border:1px solid var(--border);background:var(--glass-light);color:var(--text);font-family:inherit;font-size:10.4px;cursor:pointer;text-align:center;line-height:1.3;transition:border-color .14s,background .14s}
+.asset-btn:hover{border-color:var(--accent);background:var(--accent-soft);color:#fce9c8}
+
+/* Material Editor */
+.mat-strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:5px;scrollbar-width:none}
+.mat-strip::-webkit-scrollbar{display:none}
+.mchip{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;padding:4px 9px;border-radius:999px;cursor:pointer;border:1px solid var(--border);background:var(--glass-light);color:var(--text);font-family:inherit;font-size:10.8px}
+.mchip.active{border-color:var(--accent);background:var(--accent-soft);color:#fce9c8}
+.mdot{width:11px;height:11px;border-radius:50%;border:1px solid rgba(255,255,255,.35)}
+.sw-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:5px}
+.sw{width:22px;height:22px;border-radius:7px;cursor:pointer;padding:0;border:1.5px solid rgba(255,255,255,.22)}
+.sw.active{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.cwrap{position:relative;width:26px;height:22px;border-radius:7px;overflow:hidden;border:1.5px solid rgba(255,255,255,.3);cursor:pointer}
+.cwrap input{position:absolute;inset:-6px;width:40px;height:36px;border:0;padding:0;cursor:pointer}
+.pbr-sec{margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07)}
+.pbr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}
+.pbr-card{display:flex;align-items:center;gap:5px;padding:4px 5px;border-radius:9px;border:1px solid var(--border);background:var(--glass-light);color:var(--text);font-family:inherit;font-size:9.8px;cursor:pointer;text-align:right;min-width:0;transition:border-color .14s,background .14s}
+.pbr-card:hover{border-color:var(--border-s)}
+.pbr-card.active{border-color:var(--accent);background:var(--accent-soft);color:#fce9c8}
+.pbr-thumb{width:24px;height:24px;border-radius:6px;flex-shrink:0;border:1px solid rgba(255,255,255,.22);background-size:cover;background-position:center}
+.pbr-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.tex-acts{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+input[type=range]{width:100%;accent-color:var(--accent);height:4px;cursor:pointer}
+
+.pbtn{padding:7px 6px;border-radius:10px;border:1px solid var(--border);background:var(--glass-light);color:var(--text);font-family:inherit;font-size:10.8px;cursor:pointer;text-align:center}
+.pbtn.active{border-color:var(--accent);background:var(--accent-soft);color:#fce9c8}
+
+.tchip{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:6px 9px;border-radius:10px;border:1px solid var(--border);background:var(--glass-light);color:var(--text);font-family:inherit;font-size:10.8px;cursor:pointer;width:100%}
+.pip{width:24px;height:14px;border-radius:99px;background:rgba(255,255,255,.18);position:relative;flex-shrink:0}
+.pip::after{content:'';position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:transform .16s}
+.tchip.on{border-color:rgba(229,185,122,.5);background:rgba(229,185,122,.12)}
+.tchip.on .pip{background:var(--accent)}.tchip.on .pip::after{transform:translateX(-10px)}
+
+.links{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.clink{font-size:10.3px;color:#d6e0ee;text-decoration:none;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.clink:hover{border-color:var(--accent);color:#fce9c8}
+
+/* Overlays & Modals */
+.drop-ov{position:absolute;inset:12px;z-index:70;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;border-radius:22px;border:2px dashed rgba(229,185,122,.82);background:rgba(11,14,19,.86);backdrop-filter:blur(12px);color:#fce9c8;text-align:center;pointer-events:none}
+.drop-ov.show{display:flex}
+
+.ov{position:absolute;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(6,8,12,.78);backdrop-filter:blur(10px)}
+.ov.show{display:flex}
+.mcard{width:min(460px,100%);max-height:88dvh;overflow-y:auto;border-radius:18px;padding:16px;background:var(--glass-strong);border:1px solid var(--border-s)}
+.spinner{width:28px;height:28px;margin:0 auto 9px;border-radius:50%;border:2.5px solid rgba(255,255,255,.14);border-top-color:var(--accent);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.pbar{width:100%;height:5px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden;margin-top:8px}
+.pbar>div{height:100%;width:0%;background:linear-gradient(90deg,#e5b97a,#f4d9ad);transition:width .15s}
+.mcard textarea,.codebox{width:100%;border-radius:11px;padding:9px 10px;background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;direction:ltr;text-align:left;white-space:pre-wrap}
+.codebox{overflow-x:auto;margin:6px 0}
+.ai-prev{margin-top:9px;border-radius:13px;overflow:hidden;background:#0d1118;border:1px solid var(--border);aspect-ratio:16/10;display:flex;align-items:center;justify-content:center}
+.ai-prev img{width:100%;height:100%;object-fit:cover;display:none}
+.close-x{width:26px;height:26px;border:0;background:transparent;color:var(--muted);cursor:pointer;border-radius:50%;font-size:17px;line-height:1}
+.close-x:hover{background:rgba(255,255,255,.08);color:var(--text)}
+
+.toast{position:absolute;top:calc(52px + var(--st));left:50%;z-index:95;transform:translate(-50%,-10px);opacity:0;pointer-events:none;padding:6px 13px;border-radius:999px;font-size:11.2px;background:rgba(16,20,28,.94);border:1px solid rgba(229,185,122,.45);color:#fce9c8;transition:opacity .2s,transform .2s;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.tabbar{grid-template-columns:repeat(6,1fr)}
+.tbtn{font-size:9.6px}
+.hdr-acts{display:flex;align-items:center;gap:6px}
+.gear-btn{width:34px;height:34px;padding:0;border-radius:50%;display:grid;place-items:center}
+.hub-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0 10px}
+.htab{border:1px solid var(--border);background:var(--glass-light);color:var(--muted);font-family:inherit;font-size:10.3px;font-weight:500;padding:6px 4px;border-radius:10px;cursor:pointer;text-align:center}
+.htab.active{color:#fce9c8;border-color:var(--accent);background:var(--accent-soft)}
+.hpane{display:none}.hpane.active{display:block}
+.f-lbl{display:block;font-size:10.4px;color:var(--muted);margin:7px 0 3px}
+.f-inp,.f-sel{width:100%;padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:var(--text);font-family:inherit;font-size:11.2px;direction:ltr;text-align:left}
+.f-sel option{background:#121721;color:#f3f5f8}
+.st-note{font-size:10.6px;padding:7px 9px;border-radius:10px;margin-top:7px;line-height:1.5;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--muted)}
+.st-note.ok{border-color:rgba(127,214,164,.45);color:#b7f0cf;background:rgba(127,214,164,.08)}
+.st-note.err{border-color:rgba(240,113,120,.45);color:#ffc2c6;background:rgba(240,113,120,.08)}
+.chip-row{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.starter-chip{border:1px solid var(--border);background:rgba(255,255,255,.05);color:#e4e9f2;font-family:inherit;font-size:10.2px;padding:5px 8px;border-radius:999px;cursor:pointer;text-align:right;line-height:1.35}
+.starter-chip:hover{border-color:var(--accent);color:#fce9c8}
+.mcp-tool{padding:8px;border-radius:11px;border:1px solid var(--border);background:rgba(255,255,255,.04);margin-top:6px}
+.mcp-tool strong{display:block;font-size:11.2px;color:#fce9c8;direction:ltr;text-align:left}
+.mcp-tool small{display:block;font-size:10.2px;color:var(--muted);margin:2px 0 5px}
+.prov-grid{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 7px}
+.prov-pill{border:1px solid var(--border);background:rgba(255,255,255,.04);color:#dce3ee;font-family:inherit;font-size:9.8px;padding:3px 7px;border-radius:999px;cursor:pointer}
+.prov-pill:hover{border-color:var(--accent);color:#fce9c8}
+.prof-card{padding:7px 8px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.04);margin-top:5px}
+.prof-card.primary{border-color:var(--accent);background:var(--accent-soft)}
+.prof-card.off{opacity:.52}
+.prof-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.prof-name{font-size:11px;font-weight:600;color:#f4f6f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.prof-meta{font-size:9.6px;color:var(--muted);direction:ltr;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.prof-acts{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px}
+.pact{font-family:inherit;font-size:9.6px;padding:2px 6px;border-radius:7px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:#dce3ee;cursor:pointer}
+.pact:hover{border-color:var(--accent);color:#fce9c8}
+.pact.del:hover{border-color:rgba(240,113,120,.55);color:#ffb4b8}
+.ba-wrap{position:relative;margin-top:9px;border-radius:13px;overflow:hidden;background:#0d1118;border:1px solid var(--border);aspect-ratio:16/10;user-select:none}
+.ba-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ba-after{clip-path:inset(0 0 0 50%);z-index:2}
+.ba-line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fce9c8;z-index:3;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.8)}
+.ba-range{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:4;cursor:ew-resize;margin:0}
+.ba-badge{position:absolute;top:7px;z-index:3;font-size:9.8px;padding:2px 7px;border-radius:999px;background:rgba(10,13,19,.72);color:#fce9c8;border:1px solid rgba(255,255,255,.16);pointer-events:none}
+.ba-badge.l{left:7px}.ba-badge.r{right:7px}
+.ba-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);padding:12px;text-align:center;z-index:5;background:rgba(11,14,19,.55)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="viewport" aria-label="فضای کار سه‌بعدی"></div>
+  <input id="fileInput" class="sr-only" type="file" multiple accept=".glb,.gltf,.obj,.blend,.rar,.zip">
+  <input id="texInput" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp">
+
+  <header class="topbar">
+    <div class="brand-pill glass">
+      <span class="dot"></span>
+      <span class="brand-title">Atelier 3D</span>
+      <span id="selPill" class="brand-sub">آماده مونتاژ</span>
+    </div>
+    <div class="hdr-acts">
+      <button id="aiGearBtn" class="btn gear-btn" type="button" title="هوش مصنوعی و MCP" aria-label="هوش مصنوعی و MCP">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e5b97a" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74 0-1.25.4-1.51 1z"/></svg>
+      </button>
+      <button id="topAddFileBtn" class="btn btn-accent" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        <span>افزودن</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="xformBar" class="xform-bar glass" aria-label="ابزار جابه‌جایی">
+    <button class="xbtn active" data-mode="translate" type="button" title="جابه‌جایی (W)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg><span>جابه‌جایی</span>
+    </button>
+    <button class="xbtn" data-mode="rotate" type="button" title="چرخش (E)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg><span>چرخش</span>
+    </button>
+    <button class="xbtn" data-mode="scale" type="button" title="مقیاس (R)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>مقیاس</span>
+    </button>
+    <span class="xsep"></span>
+    <button id="snapFloorBtn" class="xbtn" type="button" title="چسباندن به کف">کف</button>
+    <button id="dupObjBtn" class="xbtn" type="button" title="کپی شیء">کپی</button>
+    <button id="delObjBtn" class="xbtn" type="button" style="color:#ffb4b8" title="حذف شیء">حذف</button>
+  </div>
+
+  <div id="dropOverlay" class="drop-ov">
+    <strong>فایل .glb / .gltf / .obj را رها کنید</strong>
+    <span style="font-size:11px;color:var(--muted)">حالت ادغام (Merge): بدون پاک‌کردن اشیاء قبلی اضافه می‌شود</span>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <section id="sheet" class="sheet glass" aria-label="پنل کنترل">
+    <div id="sheetHead" class="sheet-head">
+      <span id="sheetTitle" class="sheet-title">افزودن آبجکت‌های آماده</span>
+      <span class="pill"></span>
+      <span id="sheetToggleLbl" style="font-size:10.3px;color:var(--muted)">بستن</span>
+    </div>
+    <div class="sheet-body">
+      <!-- Tab: Scene / Upload / Hierarchy -->
+      <div id="pane-scene" class="pane">
+        <div id="uploadZone" class="upload-zone" role="button" tabindex="0">
+          <div>
+            <strong>افزودن فایل .glb / .gltf / .obj (چندتایی)</strong>
+            <span>فایل جدید کنار مدل‌های قبلی اضافه می‌شود</span>
+          </div>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#e5b97a" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <div class="lbl mt"><span>اشیاء صحنه (لایه / Hierarchy)</span><span id="objCount" class="badge">0</span></div>
+        <div id="layerList" class="layer-list"></div>
+        <div class="row mt">
+          <button id="blendHelpBtn" class="btn btn-sm" type="button">راهنمای فایل .blend</button>
+          <button id="clearSceneBtn" class="btn btn-danger btn-sm" type="button">پاک‌کردن کل صحنه</button>
+        </div>
+        <div class="links">
+          <span style="font-size:10.2px;color:var(--muted);align-self:center">منابع رایگان:</span>
+          <a class="clink" href="https://sketchfab.com/features/free-3d-models" target="_blank" rel="noopener noreferrer">Sketchfab Free</a>
+          <a class="clink" href="https://polyhaven.com/models" target="_blank" rel="noopener noreferrer">Poly Haven</a>
+        </div>
+      </div>
+
+      <!-- Tab: Assets Library -->
+      <div id="pane-assets" class="pane active">
+        <div class="asset-cat">پنل و پوشش دیواری</div>
+        <div class="grid-3">
+          <button class="asset-btn" data-asset="thermowood" type="button">ترمووال</button>
+          <button class="asset-btn" data-asset="marble_sheet" type="button">ماربل‌شیت</button>
+          <button class="asset-btn" data-asset="shelf" type="button">قفسه دیواری</button>
+        </div>
+        <div class="asset-cat">کابینت و تجهیزات آشپزخانه</div>
+        <div class="grid-3">
+          <button class="asset-btn" data-asset="cab_base" type="button">کابینت پایه</button>
+          <button class="asset-btn" data-asset="cab_upper" type="button">کابینت دیواری</button>
+          <button class="asset-btn" data-asset="island" type="button">جزیره آشپزخانه</button>
+          <button class="asset-btn" data-asset="cooktop" type="button">اجاق ۵ شعله</button>
+          <button class="asset-btn" data-asset="hood" type="button">هود مدرن</button>
+          <button class="asset-btn" data-asset="sink" type="button">سینک دوقلو</button>
+        </div>
+        <div class="asset-cat">انواع شیر آب</div>
+        <div class="grid-3">
+          <button class="asset-btn" data-asset="faucet_brass" type="button">شیر قوسی برنجی</button>
+          <button class="asset-btn" data-asset="faucet_black" type="button">شیر مربعی مشکی</button>
+          <button class="asset-btn" data-asset="faucet_chrome" type="button">شیر کرومی مینیمال</button>
+        </div>
+        <div class="asset-cat">اکسسوری و دکور</div>
+        <div class="grid-3">
+          <button class="asset-btn" data-asset="barstool" type="button">صندلی اپن</button>
+          <button class="asset-btn" data-asset="pendant" type="button">لوستر آویز خطی</button>
+          <button class="asset-btn" data-asset="vase_plant" type="button">گلدان و شاخه</button>
+        </div>
+      </div>
+
+      <!-- Tab: Materials -->
+      <div id="pane-material" class="pane">
+        <div class="lbl"><span>متریال‌های شیء انتخاب‌شده (یا ضربه روی مدل)</span><span id="matCount" class="badge">0</span></div>
+        <div id="matStrip" class="mat-strip"></div>
+        <div id="matEditor">
+          <div class="lbl mt"><span id="matName" dir="ltr" style="color:#fce9c8;font-weight:600">—</span><button id="resetMatBtn" class="btn btn-sm" type="button" style="padding:2px 8px">بازنشانی</button></div>
+          <div id="swRow" class="sw-row"></div>
+          <div class="pbr-sec">
+            <div class="lbl"><span>ماربل‌شیت (بافت ۱۰۲۴px PBR)</span><span id="texActiveLbl" class="badge" style="display:none">بافت فعال</span></div>
+            <div id="marbleGrid" class="pbr-grid"></div>
+            <div class="lbl mt"><span>روکش چوب طبیعی (Veneer PBR)</span></div>
+            <div id="woodGrid" class="pbr-grid"></div>
+            <div class="tex-acts">
+              <button id="uploadTexBtn" class="btn btn-sm" type="button" style="border-radius:9px">آپلود تصویر بافت (JPG/PNG)</button>
+              <button id="clearTexBtn" class="btn btn-sm" type="button" style="border-radius:9px">حذف بافت / رنگ ساده</button>
+            </div>
+            <div id="texScaleWrap" class="mt" style="display:none">
+              <div class="lbl"><span>مقیاس و تکرار بافت (Repeat)</span><span id="texScaleVal" class="badge">1.0×</span></div>
+              <input id="texScaleSlider" type="range" min="0.25" max="4" step="0.05" value="1">
+            </div>
+          </div>
+          <div class="mt"><div class="lbl"><span>زبری / ماتی (Roughness)</span><span id="rVal" class="badge">0.50</span></div><input id="rSlider" type="range" min="0" max="1" step="0.01" value="0.5"></div>
+          <div class="mt"><div class="lbl"><span>فلزی‌بودن (Metalness)</span><span id="mVal" class="badge">0.00</span></div><input id="mSlider" type="range" min="0" max="1" step="0.01" value="0"></div>
+          <div class="mt"><button id="doubleSideBtn" class="tchip" type="button"><span>رندر دوطرفه (رفع دیواره غیب‌شده)</span><span class="pip"></span></button></div>
+        </div>
+      </div>
+
+      <!-- Tab: Light & Camera -->
+      <div id="pane-light" class="pane">
+        <div class="lbl"><span>نورپردازی استودیویی (HDRI داخلی)</span></div>
+        <div class="grid-3">
+          <button class="pbtn active" data-preset="day" type="button">استودیو روز</button>
+          <button class="pbtn" data-preset="golden" type="button">ساعت طلایی</button>
+          <button class="pbtn" data-preset="evening" type="button">گالری شب</button>
+        </div>
+        <div class="mt"><div class="lbl"><span>نوردهی (Exposure)</span><span id="expVal" class="badge">1.15</span></div><input id="expSlider" type="range" min="0.4" max="2.2" step="0.05" value="1.15"></div>
+        <div class="grid-2 mt">
+          <button id="shadowToggle" class="tchip on" type="button"><span>سایه‌های نرم</span><span class="pip"></span></button>
+          <button id="gridToggle" class="tchip on" type="button"><span>کف و شبکه</span><span class="pip"></span></button>
+        </div>
+        <div class="lbl mt"><span>زاویه دوربین</span></div>
+        <div class="grid-4">
+          <button class="pbtn" data-cam="front" type="button">روبه‌رو</button>
+          <button class="pbtn" data-cam="side" type="button">پهلو</button>
+          <button class="pbtn" data-cam="top" type="button">بالا</button>
+          <button class="pbtn active" data-cam="iso" type="button">سه‌ربع</button>
+        </div>
+        <div class="grid-2 mt">
+          <button id="autoRotBtn" class="tchip" type="button"><span>چرخش خودکار</span><span class="pip"></span></button>
+          <button id="fitBtn" class="btn btn-sm" type="button" style="border-radius:10px">تنظیم کادر (Fit)</button>
+        </div>
+      </div>
+
+      <!-- Tab: Export -->
+      <div id="pane-export" class="pane">
+        <div class="grid-2">
+          <button id="snapBtn" class="btn btn-accent" type="button" style="border-radius:12px;padding:11px">ذخیره عکس HD</button>
+          <button id="openAiBtn" class="btn" type="button" style="border-radius:12px;padding:11px">رندر مفهومی AI</button>
+        </div>
+        <p style="margin:8px 2px 0;font-size:10.6px;color:var(--muted);line-height:1.55">گیزموی انتخاب قبل از ذخیره عکس موقتاً پنهان می‌شود تا خروجی کاملاً تمیز باشد.</p>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabbar glass" aria-label="منو">
+    <button class="tbtn" data-tab="scene" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg><span>صحنه</span></button>
+    <button class="tbtn active" data-tab="assets" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg><span>افزودن</span></button>
+    <button class="tbtn" data-tab="material" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.7 0 3-1.3 3-3 0-.8-.3-1.5-.8-2-.5-.5-.8-1.2-.8-2 0-1.7 1.3-3 3-3h1.8"/></svg><span>متریال</span></button>
+    <button class="tbtn" data-tab="light" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg><span>نور و نما</span></button>
+    <button id="navAiBtn" class="tbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l2.2 6.8H21l-5.5 4 2.1 6.7L12 15.4 6.4 19.5l2.1-6.7-5.5-4h6.8z"/></svg><span>هوش مصنوعی</span></button>
+    <button class="tbtn" data-tab="export" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>خروجی</span></button>
+  </nav>
+
+  <!-- Loading / Error Modal -->
+  <div id="statusOv" class="ov" role="alert">
+    <div class="mcard" style="max-width:340px;text-align:center">
+      <div id="stSpin" class="spinner"></div>
+      <div id="stTitle" style="font-size:13.5px;font-weight:600;margin-bottom:4px">در حال بارگذاری...</div>
+      <p id="stMsg" style="font-size:11.2px;color:var(--muted);margin:0;line-height:1.55"></p>
+      <div id="stBarWrap" class="pbar" style="display:none"><div id="stBar"></div></div>
+      <div id="stActs" style="margin-top:12px;display:none;justify-content:center"><button id="stClose" class="btn btn-accent btn-sm" type="button">متوجه شدم</button></div>
+    </div>
+  </div>
+
+  <!-- .blend / Archive Guide Modal -->
+  <div id="guideModal" class="ov" role="dialog" aria-modal="true">
+    <div class="mcard">
+      <div class="row" style="margin-bottom:6px">
+        <strong id="guideTitle" style="font-size:13.5px;color:#fce9c8">راهنمای تبدیل فایل .blend به .glb</strong>
+        <button id="guideClose" class="close-x" type="button">×</button>
+      </div>
+      <p id="guideDesc" style="font-size:11.2px;color:var(--muted);margin:0 0 6px;line-height:1.6"></p>
+      <div id="blendSnippetWrap">
+        <div class="lbl"><span>اسکریپت ۱-کلیک Blender (فشرده‌سازی Draco):</span><button id="copyBlendBtn" class="btn btn-sm" type="button" style="padding:2px 8px">کپی کد</button></div>
+        <pre id="blendCode" class="codebox">import bpy
+bpy.ops.export_scene.gltf(
+    filepath="//optimized_model.glb",
+    export_format='GLB',
+    export_draco_mesh_compression_enable=True,
+    export_draco_mesh_compression_level=6,
+    export_texcoords=True,
+    export_normals=True,
+    export_materials='EXPORT'
+)</pre>
+        <p style="font-size:10.6px;color:var(--muted);margin:6px 0 0">همچنین در Blender می‌توانید از مسیر <b dir="ltr">File → Export → glTF 2.0 (.glb)</b> تیک <b>Compression (Draco)</b> را بزنید تا فایل‌های ۶۰ تا ۱۰۰ مگابایتی به زیر ۱۰ مگابایت برسند.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI & MCP Hub Modal -->
+  <div id="aiModal" class="ov" role="dialog" aria-modal="true" aria-label="هوش مصنوعی و اتصال MCP">
+    <div class="mcard" style="width:min(520px,100%)">
+      <div class="row" style="margin-bottom:2px">
+        <strong style="font-size:13.5px;color:#fce9c8">مرکز هوش مصنوعی و MCP</strong>
+        <button id="aiClose" class="close-x" type="button" aria-label="بستن">×</button>
+      </div>
+      <div class="hub-tabs">
+        <button class="htab active" data-htab="prompt" type="button">ساخت صحنه</button>
+        <button class="htab" data-htab="render" type="button">رندر آنلاین</button>
+        <button class="htab" data-htab="api" type="button">اتصال API</button>
+        <button class="htab" data-htab="mcp" type="button">MCP سرور</button>
+      </div>
+
+      <!-- Sub-tab: 1-Click Prompt to 3D Scene -->
+      <div id="hp-prompt" class="hpane active">
+        <div class="lbl"><span>توصیف صحنه دلخواه (فارسی یا انگلیسی):</span><span id="builderModeBadge" class="badge">پارسر هوشمند داخلی</span></div>
+        <textarea id="scenePrompt" rows="3" style="direction:rtl;text-align:right;font-family:inherit" placeholder="مثال: آشپزخانه مدرن ال با جزیره کالاکاتا ویولا، ترمووال گردو و شیر برنجی..."></textarea>
+        <div class="chip-row">
+          <button class="starter-chip" data-starter="آشپزخانه مدرن ال با جزیره کالاکاتا ویولا، ترمووال گردو و شیر برنجی" type="button">مدرن ال + کالاکاتا ویولا</button>
+          <button class="starter-chip" data-starter="فضای مینیمال تیره با ساهارا نوآر و هود مدرن" type="button">مینیمال تیره + ساهارا نوآر</button>
+          <button class="starter-chip" data-starter="چیدمان روشن ژاپندی با بلوط طبیعی و صندلی اپن" type="button">ژاپندی روشن + بلوط طبیعی</button>
+        </div>
+        <div class="mt">
+          <button id="replaceSceneToggle" class="tchip on" type="button"><span>پاک کردن صحنه قبلی قبل از ساخت</span><span class="pip"></span></button>
+        </div>
+        <div class="row mt">
+          <button id="buildSceneBtn" class="btn btn-accent" type="button" style="flex:1;border-radius:11px;padding:9px">ساخت با هوش مصنوعی (۱-کلیک)</button>
+        </div>
+        <div id="buildStatus" class="st-note" style="display:none"></div>
+      </div>
+
+      <!-- Sub-tab: Online AI Render + Before/After Slider -->
+      <div id="hp-render" class="hpane">
+        <div class="lbl"><span>پرامپت رندر معماری (خودکار از صحنه فعلی):</span><span id="renderProviderLbl" class="badge">Pollinations.ai</span></div>
+        <textarea id="aiPrompt" rows="3"></textarea>
+        <div class="ba-wrap" id="baWrap">
+          <img id="baBefore" alt="نمای سه‌بعدی">
+          <img id="aiImg" class="ba-after" alt="رندر هوش مصنوعی">
+          <div id="baLine" class="ba-line" style="display:none"></div>
+          <input id="baRange" class="ba-range" type="range" min="0" max="100" value="50" style="display:none" aria-label="مقایسه قبل و بعد">
+          <span class="ba-badge l">رندر AI</span>
+          <span class="ba-badge r">مدل 3D</span>
+          <div id="aiPh" class="ba-ph">برای تولید رندر آنلاین و مقایسه قبل/بعد روی «ساخت رندر» بزنید.</div>
+        </div>
+        <div class="row mt">
+          <button id="genAiBtn" class="btn btn-accent btn-sm" type="button">ساخت رندر / تولید مجدد</button>
+          <div style="display:flex;gap:5px">
+            <button id="copyPromptBtn" class="btn btn-sm" type="button">کپی پرامپت</button>
+            <a id="aiDl" class="btn btn-sm" href="#" download="atelier-ai-render.png" target="_blank" rel="noopener noreferrer" style="display:none">دانلود رندر</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tab: AI API Connections (Multi-Provider + Fallback Profiles, localStorage only) -->
+      <div id="hp-api" class="hpane">
+        <div class="lbl"><span>پریست سریع سرویس‌دهنده (۱-کلیک):</span><span id="profCountBadge" class="badge">0</span></div>
+        <div id="provPresetGrid" class="prov-grid"></div>
+
+        <div class="grid-2">
+          <div><label class="f-lbl" for="pfLabel">نام پروفایل</label><input id="pfLabel" class="f-inp" style="direction:rtl;text-align:right" type="text" placeholder="مثلاً: OpenRouter اصلی"></div>
+          <div>
+            <label class="f-lbl" for="pfType">نوع پروتکل</label>
+            <select id="pfType" class="f-sel">
+              <option value="openai_compat">OpenAI-Compatible</option>
+              <option value="gemini">Google Gemini (Native)</option>
+            </select>
+          </div>
+        </div>
+        <label class="f-lbl" for="pfBase">Base URL</label>
+        <input id="pfBase" class="f-inp" type="url" placeholder="https://openrouter.ai/api/v1">
+        <label class="f-lbl" for="pfKey">API Key (پشتیبانی از چند کلید با کاما یا خط جدید)</label>
+        <textarea id="pfKey" rows="2" class="f-inp" placeholder="sk-... (اختیاری برای Ollama محلی)"></textarea>
+        <div class="grid-2">
+          <div><label class="f-lbl" for="pfTextModel">مدل متنی</label><input id="pfTextModel" class="f-inp" type="text" placeholder="google/gemini-2.5-flash"></div>
+          <div><label class="f-lbl" for="pfImgModel">مدل تصویر (اختیاری)</label><input id="pfImgModel" class="f-inp" type="text" placeholder="gpt-image-1"></div>
+        </div>
+        <div class="grid-3 mt">
+          <button id="saveProfileBtn" class="btn btn-accent btn-sm" type="button">ذخیره پروفایل</button>
+          <button id="testFormBtn" class="btn btn-sm" type="button">تست این فرم</button>
+          <button id="newProfileBtn" class="btn btn-sm" type="button">فرم جدید</button>
+        </div>
+
+        <div class="mt">
+          <button id="autoFallbackToggle" class="tchip on" type="button"><span>سوییچ خودکار روی API بعدی در صورت خطا (Auto-Fallback)</span><span class="pip"></span></button>
+        </div>
+
+        <div class="lbl mt"><span>پروفایل‌های ذخیره‌شده (اولویت از بالا به پایین):</span></div>
+        <div id="profilesList"></div>
+
+        <div id="apiStatus" class="st-note">کلیدها فقط روی حافظه محلی مرورگر (<code>localStorage</code>) ذخیره می‌شوند و در صورت خطای 429/401/شبکه به‌صورت خودکار سراغ پروفایل بعدی می‌روند.</div>
+      </div>
+
+      <!-- Sub-tab: MCP HTTP JSON-RPC 2.0 Client -->
+      <div id="hp-mcp" class="hpane">
+        <label class="f-lbl" for="mcpUrl">آدرس سرور MCP (HTTP JSON-RPC 2.0)</label>
+        <input id="mcpUrl" class="f-inp" type="url" placeholder="https://your-n8n.example/mcp-server/http">
+        <label class="f-lbl" for="mcpToken">توکن Authorization / Bearer (اختیاری)</label>
+        <input id="mcpToken" class="f-inp" type="password" placeholder="Bearer token...">
+        <div class="row mt">
+          <button id="mcpConnectBtn" class="btn btn-accent btn-sm" type="button" style="flex:1">اتصال و دریافت ابزارها</button>
+          <button id="mcpSaveBtn" class="btn btn-sm" type="button">ذخیره</button>
+        </div>
+        <div id="mcpStatus" class="st-note">پروتکل <code>initialize</code> سپس <code>tools/list</code> روی HTTP POST ارسال می‌شود. اگر سرور CORS را مجاز نکرده باشد، خطای دسترسی نمایش داده می‌شود.</div>
+        <div id="mcpToolsList"></div>
+        <pre id="mcpResp" class="codebox" style="display:none;max-height:130px;overflow:auto"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+
+<script>
+(function(){
+'use strict';
+
+var MARBLE_PRESETS=[
+  {id:'calacatta_viola',name:'کالاکاتا ویولا',en:'Calacatta Viola',rough:0.14,metal:0.04,bump:0.018,rep:1,thumb:'linear-gradient(135deg,#f3eee5 0%,#f3eee5 28%,#5e2d3b 32%,#efe8de 38%,#f4efe6 60%,#4b2330 64%,#73424f 69%,#f1ebe2 74%)'},
+  {id:'sahara_noir',name:'ساهارا نوآر',en:'Sahara Noir',rough:0.12,metal:0.08,bump:0.012,rep:1,thumb:'linear-gradient(125deg,#18191c 0%,#18191c 36%,#f5f2eb 37.5%,#18191c 39%,#1a1b1f 62%,#b97636 63.5%,#18191c 65%)'},
+  {id:'dark_emperador',name:'امپرادور تیره',en:'Dark Emperador',rough:0.18,metal:0.05,bump:0.02,rep:1,thumb:'radial-gradient(circle at 30% 40%,#6c4732,#321d14 60%,#1e110c),linear-gradient(135deg,#c9a273,#4b2f21)'},
+  {id:'nero_marquina',name:'نرو مارکینا',en:'Nero Marquina',rough:0.14,metal:0.06,bump:0.014,rep:1,thumb:'linear-gradient(130deg,#121316 0%,#121316 44%,#f2f2f2 45.5%,#141518 47%,#121316 74%,#dcdcdc 75%,#121316 76.5%)'},
+  {id:'verde_alpi',name:'ورده آلپی',en:'Verde Alpi',rough:0.16,metal:0.05,bump:0.018,rep:1,thumb:'linear-gradient(135deg,#133326 0%,#1f4f3c 36%,#e4f0e8 38%,#183d2e 42%,#0e261c 70%,#c5dfd0 72%,#133326 76%)'}
+];
+var WOOD_PRESETS=[
+  {id:'american_walnut',name:'گردو آمریکایی',en:'American Walnut',rough:0.58,metal:0.02,bump:0.024,rep:1.5,thumb:'repeating-linear-gradient(90deg,#3a2518 0px,#2c1b11 3px,#452c1c 6px,#21140d 9px)'},
+  {id:'natural_oak',name:'بلوط طبیعی',en:'Natural Oak',rough:0.68,metal:0.01,bump:0.026,rep:1.5,thumb:'repeating-linear-gradient(90deg,#cbb089 0px,#bfa076 4px,#d5bc96 7px,#aa8a60 10px)'},
+  {id:'smoked_oak',name:'بلوط دودی',en:'Smoked Oak',rough:0.66,metal:0.02,bump:0.024,rep:1.5,thumb:'repeating-linear-gradient(90deg,#6e655c 0px,#5c544c 4px,#7c736a 7px,#4f4841 10px)'},
+  {id:'warm_teak',name:'تیک گرم',en:'Warm Teak',rough:0.56,metal:0.02,bump:0.022,rep:1.5,thumb:'repeating-linear-gradient(90deg,#b47c45 0px,#966131 3px,#c89258 6px,#7e4e26 9px)'}
+];
+var pbrCache={};
+function mulberry32(a){return function(){var t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+function makeTexPair(size,drawFn){
+  var cMap=document.createElement('canvas');cMap.width=cMap.height=size;
+  var cBump=document.createElement('canvas');cBump.width=cBump.height=size;
+  var cRough=document.createElement('canvas');cRough.width=cRough.height=size;
+  drawFn(cMap.getContext('2d'),cBump.getContext('2d'),cRough.getContext('2d'),size);
+  var maxAniso=(renderer&&renderer.capabilities)?renderer.capabilities.getMaxAnisotropy():4;
+  function mk(cv,srgb){
+    var tx=new THREE.CanvasTexture(cv);
+    tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+    tx.anisotropy=maxAniso;
+    if(srgb)tx.encoding=THREE.sRGBEncoding;
+    tx.needsUpdate=true;
+    return tx;
+  }
+  return{map:mk(cMap,true),bumpMap:mk(cBump,false),roughnessMap:mk(cRough,false)};
+}
+function getPBRTextureSet(presetId){
+  if(pbrCache[presetId])return pbrCache[presetId];
+  var S=1024,rng=mulberry32(presetId.length*9173+presetId.charCodeAt(0)*313);
+  var set=makeTexPair(S,function(ctx,bctx,rctx,N){
+    function fillBase(col,bVal,rVal){
+      ctx.fillStyle=col;ctx.fillRect(0,0,N,N);
+      bctx.fillStyle='rgb('+bVal+','+bVal+','+bVal+')';bctx.fillRect(0,0,N,N);
+      rctx.fillStyle='rgb('+rVal+','+rVal+','+rVal+')';rctx.fillRect(0,0,N,N);
+    }
+    if(presetId==='calacatta_viola'){
+      // Bold diagonal brecciated burgundy/plum-violet matrix with angular ivory clasts
+      fillBase('#4d2432',90,78);
+      for(var w=0;w<26;w++){
+        ctx.save();ctx.globalAlpha=0.22+rng()*0.25;
+        ctx.fillStyle=rng()>0.4?'#6a3846':'#2d151e';
+        ctx.translate(rng()*N,rng()*N);ctx.rotate(-0.62+(rng()-0.5)*0.22);
+        ctx.beginPath();ctx.ellipse(0,0,120+rng()*260,30+rng()*90,0,0,Math.PI*2);ctx.fill();ctx.restore();
+      }
+      // Diagonal breccia channels + angular creamy-ivory clasts
+      for(var ci=0;ci<78;ci++){
+        var cx=rng()*N,cy=rng()*N,rw=55+rng()*145,rh=34+rng()*92,ang=-0.62+(rng()-0.5)*0.35;
+        var sides=5+Math.floor(rng()*3),pts=[];
+        for(var s=0;s<sides;s++){
+          var a=(s/sides)*Math.PI*2,rad=0.68+rng()*0.44;
+          pts.push([Math.cos(a)*rw*rad,Math.sin(a)*rh*rad]);
+        }
+        function poly(c,fill,alpha){
+          c.save();c.translate(cx,cy);c.rotate(ang);c.globalAlpha=alpha;c.fillStyle=fill;
+          c.beginPath();c.moveTo(pts[0][0],pts[0][1]);
+          for(var q=1;q<pts.length;q++)c.lineTo(pts[q][0],pts[q][1]);
+          c.closePath();c.fill();c.restore();
+        }
+        var cream=rng()>0.22?'#f2ece1':'#e8dfd0';
+        poly(ctx,cream,0.94);poly(ctx,'#f7f3eb',0.35);
+        poly(bctx,'#e2e2e2',0.9);poly(rctx,'#242424',0.85);
+      }
+      // Crisp dark plum-espresso fracture veins cutting across
+      for(var v=0;v<18;v++){
+        ctx.save();bctx.save();ctx.strokeStyle=v%3===0?'#2a141b':'#663242';ctx.lineWidth=1.5+rng()*5;ctx.globalAlpha=0.55;
+        bctx.strokeStyle='#353535';bctx.lineWidth=ctx.lineWidth;bctx.globalAlpha=0.55;
+        var x=-80,y=rng()*N*1.3;ctx.beginPath();bctx.beginPath();ctx.moveTo(x,y);bctx.moveTo(x,y);
+        while(x<N+80){x+=40+rng()*55;y+=(rng()-0.64)*58;ctx.lineTo(x,y);bctx.lineTo(x,y);}
+        ctx.stroke();bctx.stroke();ctx.restore();bctx.restore();
+      }
+    }else if(presetId==='sahara_noir'){
+      // Deep charcoal-black stone cut by razor-sharp straight geometric diagonal veins (white & burnt amber)
+      fillBase('#16171a',128,38);
+      for(var m=0;m<900;m++){
+        ctx.fillStyle=rng()>0.5?'rgba(255,255,255,0.025)':'rgba(0,0,0,0.06)';
+        ctx.fillRect(rng()*N,rng()*N,2+rng()*8,1+rng()*3);
+      }
+      function straightVein(yStart,slope,col,lw,alpha){
+        ctx.save();bctx.save();rctx.save();
+        ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.globalAlpha=alpha;
+        bctx.strokeStyle='#969696';bctx.lineWidth=lw*1.2;bctx.globalAlpha=0.6;
+        rctx.strokeStyle='#5a5a5a';rctx.lineWidth=lw*1.2;rctx.globalAlpha=0.5;
+        var x=-40,y=yStart;ctx.beginPath();bctx.beginPath();rctx.beginPath();ctx.moveTo(x,y);bctx.moveTo(x,y);rctx.moveTo(x,y);
+        for(var st=0;st<14;st++){x+=N/12;y+=slope*(N/12)+(rng()-0.5)*9;ctx.lineTo(x,y);bctx.lineTo(x,y);rctx.lineTo(x,y);}
+        ctx.stroke();bctx.stroke();rctx.stroke();ctx.restore();bctx.restore();rctx.restore();
+      }
+      for(var sv=0;sv<12;sv++){
+        var gold=sv%2===0;
+        straightVein(rng()*N*1.15-80,0.42+(rng()-0.5)*0.16,gold?'#c47c36':'#f5f2eb',gold?1.4+rng()*2.4:1.1+rng()*2.2,0.88);
+      }
+      for(var cv2=0;cv2<6;cv2++){
+        straightVein(rng()*N, -0.35+(rng()-0.5)*0.12,cv2%2===0?'#e6e2da':'#a8642c',0.9+rng()*1.4,0.72);
+      }
+    }else if(presetId==='dark_emperador'){
+      // Rich chocolate-espresso base packed with dense cream/amber spiderweb calcite fractures
+      fillBase('#2e1c14',120,48);
+      for(var p=0;p<48;p++){
+        var g=ctx.createRadialGradient(rng()*N,rng()*N,10,rng()*N,rng()*N,140+rng()*180);
+        g.addColorStop(0,rng()>0.4?'rgba(105,69,44,0.42)':'rgba(24,13,9,0.5)');g.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=g;ctx.fillRect(0,0,N,N);
+      }
+      for(var web=0;web<140;web++){
+        var wx=rng()*N,wy=rng()*N,wa=rng()*Math.PI*2,steps=5+Math.floor(rng()*8);
+        ctx.save();bctx.save();
+        ctx.strokeStyle=web%3===0?'#e8cda2':(web%2===0?'#c1925f':'#7a5438');
+        ctx.lineWidth=0.6+rng()*1.8;ctx.globalAlpha=0.38+rng()*0.44;
+        bctx.strokeStyle='#dfdfdf';bctx.lineWidth=ctx.lineWidth;bctx.globalAlpha=0.4;
+        ctx.beginPath();bctx.beginPath();ctx.moveTo(wx,wy);bctx.moveTo(wx,wy);
+        for(var k=0;k<steps;k++){wa+=(rng()-0.5)*0.95;wx+=Math.cos(wa)*(18+rng()*38);wy+=Math.sin(wa)*(18+rng()*38);ctx.lineTo(wx,wy);bctx.lineTo(wx,wy);}
+        ctx.stroke();bctx.stroke();ctx.restore();bctx.restore();
+      }
+    }else if(presetId==='nero_marquina'){
+      // Deep satin black slab with sharp branching white lightning veins & tiny micro-flecks
+      fillBase('#111215',130,36);
+      for(var fl=0;fl<1200;fl++){
+        ctx.fillStyle='rgba(255,255,255,'+(0.04+rng()*0.08)+')';
+        ctx.fillRect(rng()*N,rng()*N,1+rng()*2,1+rng()*2);
+      }
+      function bolt(bx,by,ang,len,lw,depth){
+        if(depth>2||len<25)return;
+        ctx.save();bctx.save();
+        ctx.strokeStyle='#f2f3f5';ctx.lineWidth=lw;ctx.globalAlpha=depth===0?0.9:0.55;
+        bctx.strokeStyle='#ebebeb';bctx.lineWidth=lw;bctx.globalAlpha=0.55;
+        ctx.beginPath();bctx.beginPath();ctx.moveTo(bx,by);bctx.moveTo(bx,by);
+        var x=bx,y=by,seg=Math.max(4,Math.floor(len/38));
+        for(var s=0;s<seg;s++){
+          ang+=(rng()-0.5)*0.48;x+=Math.cos(ang)*38;y+=Math.sin(ang)*38;
+          ctx.lineTo(x,y);bctx.lineTo(x,y);
+          if(rng()>0.68&&depth<2)bolt(x,y,ang+(rng()-0.5)*1.1,len*0.5,lw*0.55,depth+1);
+        }
+        ctx.stroke();bctx.stroke();ctx.restore();bctx.restore();
+      }
+      for(var b=0;b<10;b++)bolt(rng()*N*0.8,rng()*N,-0.55+(rng()-0.5)*0.5,320+rng()*380,1.6+rng()*3.2,0);
+    }else if(presetId==='verde_alpi'){
+      // Deep forest-emerald green slab with sweeping white/pale-mint veins & dark serpentine clouding
+      fillBase('#113023',120,42);
+      for(var sc=0;sc<42;sc++){
+        ctx.save();ctx.globalAlpha=0.35;
+        ctx.fillStyle=rng()>0.45?'#1e523d':'#0a1d15';
+        ctx.translate(rng()*N,rng()*N);ctx.rotate(-0.4+(rng()-0.5)*0.5);
+        ctx.beginPath();ctx.ellipse(0,0,90+rng()*220,35+rng()*95,0,0,Math.PI*2);ctx.fill();ctx.restore();
+      }
+      for(var vv=0;vv<34;vv++){
+        var vx=-40,vy=rng()*N;
+        ctx.save();bctx.save();
+        ctx.strokeStyle=vv%3===0?'#edf7f0':'#a8d1b9';
+        ctx.lineWidth=1+rng()*4.2;ctx.globalAlpha=0.45+rng()*0.38;
+        bctx.strokeStyle='#dedede';bctx.lineWidth=ctx.lineWidth;bctx.globalAlpha=0.4;
+        ctx.beginPath();bctx.beginPath();ctx.moveTo(vx,vy);bctx.moveTo(vx,vy);
+        while(vx<N+60){vx+=35+rng()*45;vy+=(rng()-0.56)*46;ctx.lineTo(vx,vy);bctx.lineTo(vx,vy);}
+        ctx.stroke();bctx.stroke();ctx.restore();bctx.restore();
+      }
+    }else{
+      // Procedural Wood Veneers with cathedral arch grain rings + dark pore streaks
+      var wcfg={
+        american_walnut:{base:'#342015',dark:'#1c100a',mid:'#4a3020',hi:'#5e3e29',rBase:148},
+        natural_oak:{base:'#c5a87e',dark:'#8b6e46',mid:'#d4ba92',hi:'#e0c9a6',rBase:174},
+        smoked_oak:{base:'#696057',dark:'#443d36',mid:'#7b7167',hi:'#8c8277',rBase:168},
+        warm_teak:{base:'#ae753e',dark:'#6f421d',mid:'#c48a4f',hi:'#d69f64',rBase:142}
+      }[presetId]||{base:'#8c6239',dark:'#4f3218',mid:'#a97b4c',hi:'#c09260',rBase:160};
+      fillBase(wcfg.base,128,wcfg.rBase);
+      var archX1=N*(0.28+rng()*0.15),archX2=N*(0.72+rng()*0.12),archY=N*0.52;
+      // Vertical fine grain & cathedral arch bands
+      for(var gx=0;gx<N;gx+=2){
+        var d1=Math.abs(gx-archX1)/170,d2=Math.abs(gx-archX2)/190;
+        var wave=Math.sin(d1*Math.PI*6.5+Math.sin(gx*0.02)*1.5)*0.5+0.5;
+        var col=wave>0.66?wcfg.hi:(wave>0.33?wcfg.mid:wcfg.dark);
+        ctx.fillStyle=col;ctx.globalAlpha=0.28;ctx.fillRect(gx,0,2,N);
+        var bv=Math.round(96+wave*64);bctx.fillStyle='rgb('+bv+','+bv+','+bv+')';bctx.fillRect(gx,0,2,N);
+        var rv=Math.round(wcfg.rBase-20+wave*40);rctx.fillStyle='rgb('+rv+','+rv+','+rv+')';rctx.fillRect(gx,0,2,N);
+      }
+      ctx.globalAlpha=1;
+      // Cathedral elliptical rings
+      [archX1,archX2].forEach(function(ax){
+        for(var ring=1;ring<=18;ring++){
+          ctx.save();bctx.save();
+          ctx.strokeStyle=ring%2===0?wcfg.dark:wcfg.hi;ctx.lineWidth=1.4+(ring%3);ctx.globalAlpha=0.34;
+          bctx.strokeStyle=ring%2===0?'#555555':'#c8c8c8';bctx.lineWidth=ctx.lineWidth;bctx.globalAlpha=0.38;
+          ctx.beginPath();bctx.beginPath();
+          ctx.ellipse(ax,archY,ring*11,ring*48,0,0,Math.PI*2);
+          bctx.ellipse(ax,archY,ring*11,ring*48,0,0,Math.PI*2);
+          ctx.stroke();bctx.stroke();ctx.restore();bctx.restore();
+        }
+      });
+      // Fine vertical pore streaks
+      for(var pr=0;pr<1600;pr++){
+        ctx.fillStyle=wcfg.dark;ctx.globalAlpha=0.14+rng()*0.2;
+        ctx.fillRect(rng()*N,rng()*N,1+rng()*1.4,12+rng()*46);
+      }
+      ctx.globalAlpha=1;
+    }
+  });
+  pbrCache[presetId]=set;
+  return set;
+}
+var SWATCHES=[
+  {n:'گچ گرم',h:'#eae6df'},{n:'تراورتن',h:'#d4c3ab'},{n:'بتن روشن',h:'#a4a9af'},
+  {n:'ذغالی',h:'#34383f'},{n:'مشکی مات',h:'#181a1f'},{n:'بلوط',h:'#b58b5c'},
+  {n:'گردویی',h:'#5f432c'},{n:'مریم‌گلی',h:'#7b8d7e'},{n:'تراکوتا',h:'#b56a52'},
+  {n:'سرمه‌ای',h:'#28384e'},{n:'برنج',h:'#cfa663'},{n:'کروم',h:'#c7cdd6'}
+];
+var TAB_TITLES={scene:'مدیریت صحنه و فایل‌ها',assets:'افزودن آبجکت‌های آماده',material:'ویرایشگر متریال',light:'نورپردازی و دوربین',export:'خروجی و رندر AI'};
+var LIGHTS={
+  day:{lbl:'daylight architectural interior studio lighting',bg:0x11161f,exp:1.15,hS:0xeef4ff,hG:0x272b33,hI:.75,kC:0xfff8ee,kI:2.0,kP:[6,9,6],fC:0xb8d0f2,fI:.68,fP:[-6,4,-4],rC:0xdbe8ff,rI:.55,rP:[-2,6,-7],eT:0xffffff,eK:0xfff2dc,eR:0xc8ddff,eF:0x242830},
+  golden:{lbl:'warm golden hour sunlight interior shadows',bg:0x161214,exp:1.12,hS:0xffd7a8,hG:0x241d26,hI:.6,kC:0xffc682,kI:2.5,kP:[8,4,5],fC:0x7b98c4,fI:.6,fP:[-6,4,-3],rC:0xffa86b,rI:.7,rP:[-4,3,-6],eT:0xffdca8,eK:0xffad60,eR:0x7793be,eF:0x231c1a},
+  evening:{lbl:'moody evening gallery spotlighting',bg:0x07090d,exp:1.06,hS:0x455675,hG:0x0e1015,hI:.38,kC:0xffe2ba,kI:2.3,kP:[5,8,4],fC:0x5c84c2,fI:.48,fP:[-5,3,3],rC:0x78adff,rI:.95,rP:[-2,5,-6],eT:0x8ea9d4,eK:0xffd7a0,eR:0x5e95f0,eF:0x0c0f14}
+};
+
+var scene,camera,renderer,orbit,xform,pmrem,envRT=null;
+var hemiL,keyL,fillL,rimL,gridH,shadowPl,raycaster;
+var objects=[],nextId=1,selectedObjId=null,matEntries=[],selectedMatId=null;
+var activeTab='assets',sheetOpen=true,preset='day',shadows=true,showGrid=true,autoRot=false;
+var pDown={x:0,y:0,t:0},pulse={mat:null,s:0,oe:0,oi:0},aiTry=0,spawnOffset=0;
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove('show');},2500);}
+function showSt(title,msg,err,pct){
+  $('stTitle').textContent=title;$('stMsg').textContent=msg||'';
+  $('stSpin').style.display=err?'none':'block';
+  $('stActs').style.display=err?'flex':'none';
+  $('stBarWrap').style.display=(typeof pct==='number')?'block':'none';
+  if(typeof pct==='number')$('stBar').style.width=Math.max(0,Math.min(100,pct))+'%';
+  $('statusOv').classList.add('show');
+}
+function hideSt(){$('statusOv').classList.remove('show');}
+
+function makeMat(name,color,rough,metal,dbl){
+  return new THREE.MeshStandardMaterial({name:name,color:color,roughness:rough,metalness:metal,side:dbl?THREE.DoubleSide:THREE.FrontSide});
+}
+function addMesh(g,geo,mat,x,y,z,rx,ry,rz){
+  var m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);
+  if(rx)m.rotation.x=rx;if(ry)m.rotation.y=ry;if(rz)m.rotation.z=rz;
+  m.castShadow=shadows;m.receiveShadow=shadows;g.add(m);return m;
+}
+function groundObj(o){
+  o.updateMatrixWorld(true);
+  var b=new THREE.Box3().setFromObject(o);
+  if(isFinite(b.min.y))o.position.y-=b.min.y;
+}
+
+/* ---- Procedural Kitchen & ArchViz Asset Library ---- */
+function buildAsset(type){
+  var g=new THREE.Group(),label='آبجکت';
+  if(type==='thermowood'){
+    label='ترمووال';
+    var bk=makeMat('MAT_Thermo_Backing',0x1b1d22,0.85,0.05);
+    var wd=makeMat('MAT_Thermo_Oak',0x8d623d,0.62,0.04);
+    addMesh(g,new THREE.BoxGeometry(1.2,2.4,0.025),bk,0,1.2,0);
+    for(var i=0;i<16;i++){addMesh(g,new THREE.BoxGeometry(0.045,2.4,0.032),wd,-0.56+i*0.075,1.2,0.026);}
+  }else if(type==='marble_sheet'){
+    label='ماربل‌شیت';
+    var mb=makeMat('MAT_Marble_Slab',0xe8e4dc,0.16,0.06);
+    var trim=makeMat('MAT_Brass_Trim',0xcfa663,0.22,0.92);
+    addMesh(g,new THREE.BoxGeometry(1.2,2.4,0.03),mb,0,1.2,0);
+    addMesh(g,new THREE.BoxGeometry(0.02,2.4,0.038),trim,-0.6,1.2,0);
+    addMesh(g,new THREE.BoxGeometry(0.02,2.4,0.038),trim,0.6,1.2,0);
+  }else if(type==='shelf'){
+    label='قفسه دیواری';
+    var sw=makeMat('MAT_Shelf_Oak',0xa97d52,0.58,0.04);
+    var sb=makeMat('MAT_Shelf_Bracket',0x22252b,0.38,0.85);
+    addMesh(g,new THREE.BoxGeometry(1.2,0.048,0.26),sw,0,1.5,0);
+    addMesh(g,new THREE.BoxGeometry(1.2,0.012,0.012),makeMat('MAT_Brass_Edge',0xcfa663,0.24,0.92),0,1.482,0.132);
+    addMesh(g,new THREE.BoxGeometry(0.03,0.12,0.22),sb,-0.45,1.43,-0.02);
+    addMesh(g,new THREE.BoxGeometry(0.03,0.12,0.22),sb,0.45,1.43,-0.02);
+  }else if(type==='cab_base'){
+    label='کابینت پایه';
+    var body=makeMat('MAT_Cab_Body',0xd8d3c8,0.52,0.02);
+    var top=makeMat('MAT_Counter_Stone',0xeeeae3,0.26,0.04);
+    var hnd=makeMat('MAT_Handle_Brass',0xcfa663,0.22,0.9);
+    var toe=makeMat('MAT_ToeKick',0x23262c,0.75,0.1);
+    addMesh(g,new THREE.BoxGeometry(0.88,0.1,0.54),toe,0,0.05,-0.02);
+    addMesh(g,new THREE.BoxGeometry(0.9,0.76,0.58),body,0,0.48,0);
+    addMesh(g,new THREE.BoxGeometry(0.435,0.72,0.025),body,-0.222,0.48,0.298);
+    addMesh(g,new THREE.BoxGeometry(0.435,0.72,0.025),body,0.222,0.48,0.298);
+    addMesh(g,new THREE.BoxGeometry(0.016,0.18,0.026),hnd,-0.04,0.62,0.322);
+    addMesh(g,new THREE.BoxGeometry(0.016,0.18,0.026),hnd,0.04,0.62,0.322);
+    addMesh(g,new THREE.BoxGeometry(0.92,0.04,0.62),top,0,0.88,0.01);
+  }else if(type==='cab_upper'){
+    label='کابینت دیواری';
+    var ub=makeMat('MAT_Upper_Door',0x56605c,0.46,0.03);
+    var uh=makeMat('MAT_Upper_Trim',0xcfa663,0.24,0.9);
+    addMesh(g,new THREE.BoxGeometry(0.9,0.74,0.34),ub,0,1.72,0);
+    addMesh(g,new THREE.BoxGeometry(0.435,0.72,0.024),ub,-0.222,1.72,0.178);
+    addMesh(g,new THREE.BoxGeometry(0.435,0.72,0.024),ub,0.222,1.72,0.178);
+    addMesh(g,new THREE.BoxGeometry(0.88,0.014,0.02),uh,0,1.355,0.18);
+  }else if(type==='island'){
+    label='جزیره آشپزخانه';
+    var ist=makeMat('MAT_Island_Stone',0xe6e1d7,0.22,0.04);
+    var iw=makeMat('MAT_Island_Walnut',0x6c4c32,0.58,0.04);
+    addMesh(g,new THREE.BoxGeometry(2.1,0.84,0.9),iw,0,0.42,0);
+    for(var j=0;j<20;j++)addMesh(g,new THREE.BoxGeometry(0.045,0.8,0.025),iw,-0.98+j*0.103,0.42,0.46);
+    addMesh(g,new THREE.BoxGeometry(2.22,0.06,1.04),ist,0,0.87,0);
+    addMesh(g,new THREE.BoxGeometry(0.06,0.9,1.04),ist,-1.08,0.45,0);
+    addMesh(g,new THREE.BoxGeometry(0.06,0.9,1.04),ist,1.08,0.45,0);
+  }else if(type==='cooktop'){
+    label='اجاق ۵ شعله';
+    var cg=makeMat('MAT_Cooktop_Glass',0x12151a,0.08,0.3);
+    var ci=makeMat('MAT_Grate_Iron',0x2a2d33,0.62,0.78);
+    var cb=makeMat('MAT_Burner_Brass',0xc59a58,0.28,0.9);
+    addMesh(g,new THREE.BoxGeometry(0.86,0.024,0.52),cg,0,0.012,0);
+    var bPos=[[-0.27,-0.1],[-0.27,0.12],[0,0.0],[0.27,-0.1],[0.27,0.12]];
+    bPos.forEach(function(p,k){
+      var rad=k===2?0.075:0.05;
+      addMesh(g,new THREE.CylinderGeometry(rad,rad*1.08,0.025,20),cb,p[0],0.032,p[1]);
+      addMesh(g,new THREE.TorusGeometry(rad+0.025,0.008,8,20),ci,p[0],0.044,p[1],Math.PI/2);
+    });
+    for(var n=0;n<5;n++)addMesh(g,new THREE.CylinderGeometry(0.018,0.02,0.024,16),cb,-0.18+n*0.09,0.032,0.21);
+  }else if(type==='hood'){
+    label='هود مدرن';
+    var hm=makeMat('MAT_Hood_Steel',0x353b45,0.28,0.86);
+    var hl=makeMat('MAT_Hood_LED',0xfff1d6,0.2,0.0);
+    addMesh(g,new THREE.BoxGeometry(0.88,0.09,0.48),hm,0,1.62,0);
+    addMesh(g,new THREE.BoxGeometry(0.32,0.75,0.28),hm,0,2.04,-0.06);
+    addMesh(g,new THREE.BoxGeometry(0.6,0.01,0.06),hl,0,1.572,0.12);
+  }else if(type==='sink'){
+    label='سینک دوقلو';
+    var ss=makeMat('MAT_Sink_Steel',0xb8c0cc,0.22,0.92);
+    var si=makeMat('MAT_Sink_Basin',0x777f8b,0.34,0.88);
+    addMesh(g,new THREE.BoxGeometry(0.82,0.02,0.5),ss,0,0.21,0);
+    addMesh(g,new THREE.BoxGeometry(0.36,0.2,0.4),si,-0.195,0.1,0);
+    addMesh(g,new THREE.BoxGeometry(0.36,0.2,0.4),si,0.195,0.1,0);
+    addMesh(g,new THREE.CylinderGeometry(0.035,0.035,0.02,20),ss,-0.195,0.205,-0.08);
+    addMesh(g,new THREE.CylinderGeometry(0.035,0.035,0.02,20),ss,0.195,0.205,-0.08);
+  }else if(type==='faucet_brass'||type==='faucet_black'||type==='faucet_chrome'){
+    var fCol=type==='faucet_brass'?0xcfa663:(type==='faucet_black'?0x1d2026:0xc9d0da);
+    var fRough=type==='faucet_black'?0.42:0.18;
+    var fName=type==='faucet_brass'?'MAT_Faucet_Brass':(type==='faucet_black'?'MAT_Faucet_Black':'MAT_Faucet_Chrome');
+    label=type==='faucet_brass'?'شیر قوسی برنجی':(type==='faucet_black'?'شیر مربعی مشکی':'شیر کرومی مینیمال');
+    var fm=makeMat(fName,fCol,fRough,0.94);
+    if(type==='faucet_black'){
+      addMesh(g,new THREE.BoxGeometry(0.055,0.015,0.055),fm,0,0.007,0);
+      addMesh(g,new THREE.BoxGeometry(0.03,0.3,0.03),fm,0,0.16,0);
+      addMesh(g,new THREE.BoxGeometry(0.026,0.026,0.2),fm,0,0.3,0.09);
+      addMesh(g,new THREE.BoxGeometry(0.024,0.05,0.024),fm,0,0.27,0.18);
+      addMesh(g,new THREE.BoxGeometry(0.016,0.016,0.09),fm,0.04,0.11,0.02);
+    }else if(type==='faucet_chrome'){
+      addMesh(g,new THREE.CylinderGeometry(0.024,0.028,0.016,20),fm,0,0.008,0);
+      addMesh(g,new THREE.CylinderGeometry(0.015,0.018,0.26,20),fm,0,0.14,0);
+      addMesh(g,new THREE.CylinderGeometry(0.011,0.011,0.19,16),fm,0,0.26,0.085,Math.PI/2.2);
+      addMesh(g,new THREE.CylinderGeometry(0.007,0.007,0.08,14),fm,0.032,0.12,0.02,0,0,0.6);
+    }else{
+      addMesh(g,new THREE.CylinderGeometry(0.026,0.03,0.018,22),fm,0,0.009,0);
+      addMesh(g,new THREE.CylinderGeometry(0.016,0.018,0.24,20),fm,0,0.13,0);
+      addMesh(g,new THREE.TorusGeometry(0.095,0.012,14,32,Math.PI),fm,0,0.25,0.095,0,Math.PI/2);
+      addMesh(g,new THREE.CylinderGeometry(0.012,0.013,0.035,16),fm,0,0.235,0.19);
+      addMesh(g,new THREE.CylinderGeometry(0.008,0.008,0.085,12),fm,0.038,0.1,0.01,0,0,0.4);
+    }
+  }else if(type==='barstool'){
+    label='صندلی اپن';
+    var leg=makeMat('MAT_Stool_Steel',0x22262c,0.34,0.88);
+    var seat=makeMat('MAT_Stool_Leather',0x7d583c,0.55,0.05);
+    addMesh(g,new THREE.CylinderGeometry(0.19,0.17,0.06,28),seat,0,0.68,0);
+    addMesh(g,new THREE.BoxGeometry(0.32,0.14,0.045),seat,0,0.82,-0.16);
+    var lp=[[-0.14,-0.14],[0.14,-0.14],[-0.14,0.14],[0.14,0.14]];
+    lp.forEach(function(p){addMesh(g,new THREE.CylinderGeometry(0.012,0.01,0.67,12),leg,p[0]*1.15,0.335,p[1]*1.15,p[1]*0.4,0,-p[0]*0.4);});
+    addMesh(g,new THREE.TorusGeometry(0.175,0.009,10,28),leg,0,0.24,0,Math.PI/2);
+  }else if(type==='pendant'){
+    label='لوستر آویز خطی';
+    var pb=makeMat('MAT_Pendant_Body',0x1f2228,0.32,0.88);
+    var pl=makeMat('MAT_Pendant_Glow',0xffe8bd,0.2,0.0);
+    addMesh(g,new THREE.BoxGeometry(1.3,0.045,0.07),pb,0,2.0,0);
+    addMesh(g,new THREE.BoxGeometry(1.24,0.012,0.05),pl,0,1.972,0);
+    addMesh(g,new THREE.CylinderGeometry(0.004,0.004,0.55,8),pb,-0.46,2.29,0);
+    addMesh(g,new THREE.CylinderGeometry(0.004,0.004,0.55,8),pb,0.46,2.29,0);
+    addMesh(g,new THREE.BoxGeometry(1.0,0.025,0.09),pb,0,2.56,0);
+  }else if(type==='vase_plant'){
+    label='گلدان و شاخه';
+    var vm=makeMat('MAT_Ceramic_Vase',0xeae5dc,0.32,0.02);
+    var lf=makeMat('MAT_Plant_Leaf',0x4d6b52,0.68,0.02,true);
+    var pts=[new THREE.Vector2(0,0),new THREE.Vector2(0.12,0),new THREE.Vector2(0.19,0.12),new THREE.Vector2(0.16,0.28),new THREE.Vector2(0.08,0.39),new THREE.Vector2(0.095,0.44)];
+    addMesh(g,new THREE.LatheGeometry(pts,32),vm,0,0,0);
+    for(var l=0;l<5;l++){
+      var ang=l*1.25;
+      addMesh(g,new THREE.CylinderGeometry(0.006,0.008,0.5,8),lf,Math.cos(ang)*0.04,0.58,Math.sin(ang)*0.04,Math.sin(ang)*0.32,0,Math.cos(ang)*0.32);
+      addMesh(g,new THREE.SphereGeometry(0.075,12,10),lf,Math.cos(ang)*0.12,0.8,Math.sin(ang)*0.12).scale.set(0.6,1.3,0.18);
+    }
+  }
+  return{obj:g,name:label};
+}
+
+function registerObject(obj,name,autoPlace){
+  var id='obj_'+(nextId++);
+  obj.name=name||('آبجکت '+nextId);
+  obj.userData.studioId=id;
+  obj.userData.studioName=obj.name;
+  obj.traverse(function(c){
+    if(c.isMesh){
+      c.userData.studioId=id;
+      c.castShadow=shadows;c.receiveShadow=shadows;
+      var ms=Array.isArray(c.material)?c.material:[c.material];
+      ms.forEach(function(m){
+        if(m&&m.map)m.map.encoding=THREE.sRGBEncoding;
+        if(m&&m.emissiveMap)m.emissiveMap.encoding=THREE.sRGBEncoding;
+      });
+    }
+  });
+  if(autoPlace){
+    groundObj(obj);
+    obj.position.x+=((spawnOffset%3)-1)*0.9;
+    spawnOffset++;
+  }
+  scene.add(obj);
+  objects.push({id:id,name:obj.name,obj:obj,visible:true});
+  selectObject(id,false);
+  renderLayers();
+  return id;
+}
+
+function selectObject(id,switchToMat){
+  selectedObjId=id;
+  var entry=getObjEntry(id);
+  if(entry&&entry.visible){
+    xform.attach(entry.obj);
+    $('xformBar').classList.add('show');
+    $('selPill').textContent=entry.name;
+  }else{
+    xform.detach();
+    $('xformBar').classList.remove('show');
+    $('selPill').textContent='آماده مونتاژ';
+  }
+  collectMaterials(entry?entry.obj:null);
+  renderLayers();
+  if(switchToMat&&entry)switchTab('material',true);
+}
+
+function getObjEntry(id){
+  for(var i=0;i<objects.length;i++)if(objects[i].id===id)return objects[i];
+  return null;
+}
+
+function collectMaterials(target){
+  var map={},list=[];
+  var rootList=target?[target]:objects.map(function(x){return x.obj;});
+  rootList.forEach(function(root){
+    root.traverse(function(o){
+      if(!o.isMesh||!o.material)return;
+      var ms=Array.isArray(o.material)?o.material:[o.material];
+      ms.forEach(function(m,idx){
+        if(!m||map[m.uuid])return;
+        if(!m.userData._orig){
+          m.userData._orig={
+            color:m.color?'#'+m.color.getHexString():'#cccccc',
+            roughness:(typeof m.roughness==='number')?m.roughness:0.5,
+            metalness:(typeof m.metalness==='number')?m.metalness:0,
+            side:m.side,
+            map:m.map||null,bumpMap:m.bumpMap||null,roughnessMap:m.roughnessMap||null,bumpScale:m.bumpScale||0
+          };
+        }
+        var name=(m.name&&m.name.trim())?m.name.trim():((o.name||'Mesh')+'_'+(idx+1));
+        var e={id:m.uuid,name:name,mat:m,orig:m.userData._orig};
+        map[m.uuid]=e;list.push(e);
+      });
+    });
+  });
+  matEntries=list;
+  selectedMatId=list.length?list[0].id:null;
+  renderMatUI();
+}
+
+function renderLayers(){
+  var el=$('layerList');el.innerHTML='';
+  $('objCount').textContent=String(objects.length);
+  if(!objects.length){
+    el.innerHTML='<div style="font-size:11px;color:var(--muted);text-align:center;padding:8px">صحنه خالی است. فایل اضافه کنید یا از تب «افزودن» آبجکت بسازید.</div>';
+    return;
+  }
+  objects.forEach(function(item){
+    var row=document.createElement('div');
+    row.className='layer-item'+(item.id===selectedObjId?' active':'');
+    var nm=document.createElement('span');
+    nm.className='layer-name';nm.textContent=item.name;
+    row.appendChild(nm);
+    var acts=document.createElement('div');acts.className='layer-acts';
+
+    var eye=document.createElement('button');eye.type='button';eye.className='icon-act';eye.title='نمایش/مخفی';
+    eye.textContent=item.visible?'👁':'🚫';
+    eye.addEventListener('click',function(e){
+      e.stopPropagation();item.visible=!item.visible;item.obj.visible=item.visible;
+      if(!item.visible&&selectedObjId===item.id)xform.detach();
+      else if(item.visible&&selectedObjId===item.id)xform.attach(item.obj);
+      renderLayers();
+    });
+    var dup=document.createElement('button');dup.type='button';dup.className='icon-act';dup.title='کپی';dup.textContent='⧉';
+    dup.addEventListener('click',function(e){e.stopPropagation();duplicateObj(item.id);});
+    var del=document.createElement('button');del.type='button';del.className='icon-act del';del.title='حذف';del.textContent='×';
+    del.addEventListener('click',function(e){e.stopPropagation();deleteObj(item.id);});
+
+    acts.appendChild(eye);acts.appendChild(dup);acts.appendChild(del);row.appendChild(acts);
+    row.addEventListener('click',function(){selectObject(item.id,false);});
+    el.appendChild(row);
+  });
+}
+
+function duplicateObj(id){
+  var entry=getObjEntry(id);if(!entry)return;
+  var clone=entry.obj.clone(true);
+  clone.position.x+=0.6;clone.position.z+=0.2;
+  clone.traverse(function(c){
+    if(c.isMesh&&c.material){
+      c.material=Array.isArray(c.material)?c.material.map(function(m){return m.clone();}):c.material.clone();
+    }
+  });
+  registerObject(clone,entry.name+' (کپی)',false);
+  toast('کپی ایجاد شد');
+}
+
+function deleteObj(id){
+  var idx=-1;
+  for(var i=0;i<objects.length;i++)if(objects[i].id===id){idx=i;break;}
+  if(idx<0)return;
+  var entry=objects[idx];
+  if(selectedObjId===id){xform.detach();selectedObjId=null;$('xformBar').classList.remove('show');$('selPill').textContent='آماده مونتاژ';}
+  scene.remove(entry.obj);
+  entry.obj.traverse(function(c){
+    if(c.geometry)c.geometry.dispose();
+  });
+  objects.splice(idx,1);
+  collectMaterials(null);renderLayers();toast('شیء حذف شد');
+}
+
+function clearScene(){
+  xform.detach();
+  objects.forEach(function(e){scene.remove(e.obj);e.obj.traverse(function(c){if(c.geometry)c.geometry.dispose();});});
+  objects=[];selectedObjId=null;spawnOffset=0;
+  $('xformBar').classList.remove('show');$('selPill').textContent='صحنه خالی';
+  collectMaterials(null);renderLayers();toast('صحنه پاک شد');
+}
+
+function applyPBRPreset(entry,pObj){
+  if(!entry||!entry.mat)return;
+  var tset=getPBRTextureSet(pObj.id);
+  var rep=pObj.rep||1;
+  ['map','bumpMap','roughnessMap'].forEach(function(k){
+    if(tset[k]){tset[k].repeat.set(rep,rep);tset[k].needsUpdate=true;}
+  });
+  entry.mat.map=tset.map;entry.mat.bumpMap=tset.bumpMap;entry.mat.bumpScale=pObj.bump||0.02;
+  entry.mat.roughnessMap=tset.roughnessMap;
+  if(entry.mat.color)entry.mat.color.setHex(0xffffff);
+  entry.mat.roughness=pObj.rough;entry.mat.metalness=pObj.metal;
+  entry.mat.userData._texPreset=pObj.id;entry.mat.userData._texRep=rep;
+  entry.mat.needsUpdate=true;renderMatUI();toast(pObj.name+' اعمال شد');
+}
+function applyCustomTexture(file){
+  var entry=matEntries.find(function(x){return x.id===selectedMatId;});
+  if(!entry||!file)return;
+  var url=URL.createObjectURL(file);
+  new THREE.TextureLoader().load(url,function(tx){
+    URL.revokeObjectURL(url);
+    tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.encoding=THREE.sRGBEncoding;
+    if(renderer&&renderer.capabilities)tx.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    entry.mat.map=tx;entry.mat.bumpMap=null;entry.mat.roughnessMap=null;
+    if(entry.mat.color)entry.mat.color.setHex(0xffffff);
+    entry.mat.userData._texPreset='custom';entry.mat.userData._texRep=1;
+    entry.mat.needsUpdate=true;renderMatUI();toast('تصویر بافت اعمال شد');
+  },undefined,function(){URL.revokeObjectURL(url);toast('خطا در بارگذاری تصویر');});
+}
+function clearMaterialTexture(entry){
+  if(!entry||!entry.mat)return;
+  entry.mat.map=null;entry.mat.bumpMap=null;entry.mat.roughnessMap=null;
+  entry.mat.userData._texPreset=null;entry.mat.userData._texRep=1;
+  if(entry.mat.color)entry.mat.color.set(entry.orig.color||'#d8d3c8');
+  entry.mat.needsUpdate=true;renderMatUI();toast('بافت حذف شد');
+}
+function renderPBRGrid(containerId,list,activePreset,entry){
+  var g=$(containerId);if(!g)return;g.innerHTML='';
+  list.forEach(function(p){
+    var b=document.createElement('button');b.type='button';
+    b.className='pbr-card'+(activePreset===p.id?' active':'');
+    b.title=p.en;
+    b.innerHTML='<span class="pbr-thumb" style="background:'+p.thumb+'"></span><span class="pbr-name">'+esc(p.name)+'</span>';
+    b.addEventListener('click',function(){applyPBRPreset(entry,p);});
+    g.appendChild(b);
+  });
+}
+function renderMatUI(){
+  var strip=$('matStrip');strip.innerHTML='';$('matCount').textContent=String(matEntries.length);
+  if(!matEntries.length){$('matEditor').style.display='none';strip.innerHTML='<span style="font-size:11px;color:var(--muted)">ابتدا یک شیء را انتخاب کنید.</span>';return;}
+  $('matEditor').style.display='block';
+  matEntries.forEach(function(e){
+    var b=document.createElement('button');b.type='button';
+    b.className='mchip'+(e.id===selectedMatId?' active':'');
+    var hex=e.mat.color?'#'+e.mat.color.getHexString():'#cccccc';
+    b.innerHTML='<span class="mdot" style="background:'+hex+'"></span><span dir="ltr">'+esc(e.name)+'</span>';
+    b.addEventListener('click',function(){selectedMatId=e.id;triggerPulse(e.mat);renderMatUI();});
+    strip.appendChild(b);
+  });
+  var a=matEntries.find(function(x){return x.id===selectedMatId;});
+  if(!a)return;
+  $('matName').textContent=a.name;
+  var cur=a.mat.color?'#'+a.mat.color.getHexString():'#cccccc';
+  var r=(typeof a.mat.roughness==='number')?a.mat.roughness:0.5;
+  var m=(typeof a.mat.metalness==='number')?a.mat.metalness:0;
+  $('rSlider').value=String(r);$('rVal').textContent=r.toFixed(2);
+  $('mSlider').value=String(m);$('mVal').textContent=m.toFixed(2);
+  $('doubleSideBtn').classList.toggle('on',a.mat.side===THREE.DoubleSide);
+
+  var sw=$('swRow');sw.innerHTML='';
+  SWATCHES.forEach(function(s){
+    var sb=document.createElement('button');sb.type='button';
+    sb.className='sw'+(cur.toLowerCase()===s.h.toLowerCase()?' active':'');
+    sb.style.background=s.h;sb.title=s.n;
+    sb.addEventListener('click',function(){if(a.mat.color){a.mat.color.set(s.h);a.mat.needsUpdate=true;renderMatUI();}});
+    sw.appendChild(sb);
+  });
+  var cw=document.createElement('label');cw.className='cwrap';
+  var cp=document.createElement('input');cp.type='color';cp.value=cur;
+  cp.addEventListener('input',function(){if(a.mat.color){a.mat.color.set(cp.value);a.mat.needsUpdate=true;renderMatUI();}});
+  cw.appendChild(cp);sw.appendChild(cw);
+  var ap=a.mat.userData._texPreset||null;
+  renderPBRGrid('marbleGrid',MARBLE_PRESETS,ap,a);
+  renderPBRGrid('woodGrid',WOOD_PRESETS,ap,a);
+  var hasTex=Boolean(a.mat.map);
+  $('texActiveLbl').style.display=hasTex?'inline-block':'none';
+  $('texScaleWrap').style.display=hasTex?'block':'none';
+  var rep=a.mat.userData._texRep||1;
+  $('texScaleSlider').value=String(rep);$('texScaleVal').textContent=rep.toFixed(2)+'×';
+}
+
+function triggerPulse(mat){
+  if(!mat||!mat.emissive)return;
+  if(pulse.mat){pulse.mat.emissive.setHex(pulse.oe);pulse.mat.emissiveIntensity=pulse.oi;}
+  pulse.mat=mat;pulse.oe=mat.emissive.getHex();pulse.oi=mat.emissiveIntensity||0;pulse.s=performance.now();
+}
+
+function buildEnv(cfg){
+  var es=new THREE.Scene();es.background=new THREE.Color(cfg.eF);
+  function pan(w,h,c,p){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(p[0],p[1],p[2]);m.lookAt(0,1,0);es.add(m);}
+  pan(14,14,cfg.eT,[0,9,0]);pan(9,6,cfg.eK,[7,5,6]);pan(8,5,cfg.eR,[-7,4,-5]);
+  var rt=pmrem.fromScene(es,0.04);
+  es.traverse(function(o){if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});
+  return rt;
+}
+
+function applyLight(k){
+  var c=LIGHTS[k]||LIGHTS.day;preset=k;
+  scene.background=new THREE.Color(c.bg);
+  hemiL.color.setHex(c.hS);hemiL.groundColor.setHex(c.hG);hemiL.intensity=c.hI;
+  keyL.color.setHex(c.kC);keyL.intensity=c.kI;keyL.position.set(c.kP[0],c.kP[1],c.kP[2]);
+  fillL.color.setHex(c.fC);fillL.intensity=c.fI;fillL.position.set(c.fP[0],c.fP[1],c.fP[2]);
+  rimL.color.setHex(c.rC);rimL.intensity=c.rI;rimL.position.set(c.rP[0],c.rP[1],c.rP[2]);
+  if(pmrem){if(envRT)envRT.dispose();envRT=buildEnv(c);scene.environment=envRT.texture;}
+  renderer.toneMappingExposure=c.exp;$('expSlider').value=String(c.exp);$('expVal').textContent=c.exp.toFixed(2);
+  document.querySelectorAll('[data-preset]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-preset')===k);});
+}
+
+function fitCamera(mode){
+  var box=new THREE.Box3();
+  objects.forEach(function(e){if(e.visible)box.expandByObject(e.obj);});
+  var ctr=new THREE.Vector3(0,0.8,0),sz=new THREE.Vector3(3,2,3);
+  if(!box.isEmpty()){box.getCenter(ctr);box.getSize(sz);}
+  var rad=Math.max(1.2,Math.max(sz.x,sz.y,sz.z)*0.65);
+  camera.near=Math.max(0.02,rad*0.01);camera.far=Math.max(160,rad*45);camera.updateProjectionMatrix();
+  var d=rad*2.5;
+  orbit.target.copy(ctr);
+  if(mode==='front')camera.position.set(ctr.x,ctr.y+rad*0.2,ctr.z+d);
+  else if(mode==='side')camera.position.set(ctr.x+d,ctr.y+rad*0.2,ctr.z);
+  else if(mode==='top')camera.position.set(ctr.x,ctr.y+d*1.18,ctr.z+0.02);
+  else camera.position.set(ctr.x+d*0.72,ctr.y+d*0.46,ctr.z+d*0.78);
+  orbit.update();
+  document.querySelectorAll('[data-cam]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-cam')===mode);});
+}
+
+function normalizeImported(obj){
+  var box=new THREE.Box3().setFromObject(obj),sz=new THREE.Vector3(),ctr=new THREE.Vector3();
+  box.getSize(sz);box.getCenter(ctr);
+  var maxD=Math.max(sz.x,sz.y,sz.z,0.001);
+  if(maxD>12||maxD<0.25)obj.scale.multiplyScalar(3.2/maxD);
+  obj.updateMatrixWorld(true);
+  box.setFromObject(obj);box.getCenter(ctr);
+  obj.position.x-=ctr.x;obj.position.z-=ctr.z;obj.position.y-=box.min.y;
+}
+
+function openGuide(title,desc,showSnippet){
+  $('guideTitle').textContent=title;$('guideDesc').textContent=desc;
+  $('blendSnippetWrap').style.display=showSnippet?'block':'none';
+  $('guideModal').classList.add('show');
+}
+
+function handleFile(file){
+  if(!file)return;
+  var name=file.name||'model',low=name.toLowerCase(),mb=(file.size/1048576);
+  if(low.endsWith('.blend')){
+    openGuide('فایل .blend نیاز به خروجی GLB دارد','مرورگرها به‌صورت بومی قادر به خواندن مستقیم فایل باینری Blender (.blend) نیستند. لطفاً در Blender آن را با فرمت .glb و فشرده‌سازی Draco خروجی بگیرید:',true);
+    return;
+  }
+  if(low.endsWith('.rar')||low.endsWith('.zip')){
+    openGuide('ابتدا فایل فشرده را استخراج کنید','فایل‌های .rar / .zip مستقیماً در نمایشگر مرورگر باز نمی‌شوند. لطفاً ابتدا آن را Extract کرده و فایل .glb / .gltf / .obj داخل آن را انتخاب کنید. اگر فایل استخراج‌شده خیلی حجیم بود (مثلاً بالای ۳۰ مگابایت)، فشرده‌سازی Draco در Blender باعث بارگذاری سریع روی موبایل می‌شود.',true);
+    return;
+  }
+  if(!low.endsWith('.glb')&&!low.endsWith('.gltf')&&!low.endsWith('.obj')){
+    showSt('فرمت پشتیبانی‌نشده','لطفاً فایل .glb، .gltf یا .obj انتخاب کنید.',true);return;
+  }
+  var warn=mb>30?' (فایل حجیم '+mb.toFixed(1)+' MB — ممکن است روی موبایل چند ثانیه طول بکشد)':'';
+  showSt('در حال بارگذاری '+name,'لطفاً صبر کنید...'+warn,false,8);
+  var url=URL.createObjectURL(file);
+
+  if(low.endsWith('.obj')){
+    if(!THREE.OBJLoader){URL.revokeObjectURL(url);showSt('خطا','بارگذار OBJLoader در دسترس نیست.',true);return;}
+    new THREE.OBJLoader().load(url,function(obj){
+      URL.revokeObjectURL(url);hideSt();normalizeImported(obj);
+      registerObject(obj,name.replace(/\.obj$/i,''),false);fitCamera('iso');toast('فایل OBJ اضافه شد');
+    },function(xhr){
+      if(xhr.total)showSt('در حال بارگذاری '+name,'پیشرفت...',false,(xhr.loaded/xhr.total)*100);
+    },function(err){URL.revokeObjectURL(url);showSt('خطا در OBJ',(err&&err.message)||'خطای پردازش',true);});
+    return;
+  }
+
+  var loader=new THREE.GLTFLoader();
+  try{
+    if(THREE.DRACOLoader){
+      var draco=new THREE.DRACOLoader();
+      draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.3/');
+      loader.setDRACOLoader(draco);
+    }
+  }catch(e){}
+
+  loader.load(url,function(gltf){
+    URL.revokeObjectURL(url);hideSt();
+    var root=gltf.scene||(gltf.scenes&&gltf.scenes[0]);
+    if(!root){showSt('خطا','صحنه‌ای در فایل یافت نشد.',true);return;}
+    normalizeImported(root);
+    registerObject(root,name.replace(/\.(glb|gltf)$/i,''),false);
+    fitCamera('iso');
+    toast('مدل اضافه شد ('+mb.toFixed(1)+' MB)');
+  },function(xhr){
+    if(xhr.total)showSt('در حال بارگذاری '+name,Math.round(xhr.loaded/1048576)+' / '+Math.round(xhr.total/1048576)+' MB',false,(xhr.loaded/xhr.total)*100);
+  },function(err){
+    URL.revokeObjectURL(url);
+    showSt('خطا در بارگذاری GLB/GLTF',(err&&err.message)||'فایل خراب است یا حجم آن بیش از حافظه مرورگر است. پیشنهاد: فشرده‌سازی Draco در Blender.',true);
+  });
+}
+
+function switchTab(k,force){
+  if(!TAB_TITLES[k])return;
+  if(k===activeTab&&!force)sheetOpen=!sheetOpen;
+  else{activeTab=k;sheetOpen=true;}
+  document.querySelectorAll('.tbtn').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-tab')===activeTab);});
+  document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('active',p.id==='pane-'+activeTab);});
+  $('sheetTitle').textContent=TAB_TITLES[activeTab];
+  $('sheet').classList.toggle('collapsed',!sheetOpen);
+  $('sheetToggleLbl').textContent=sheetOpen?'بستن':'باز کردن';
+}
+
+function copyText(txt,msg){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){toast(msg);}).catch(fb);
+  }else fb();
+  function fb(){
+    var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(msg);}catch(e){toast('کپی نشد');}document.body.removeChild(ta);
+  }
+}
+
+function snapshot(){
+  var was=xform.object;xform.detach();renderer.render(scene,camera);
+  try{
+    var a=document.createElement('a');a.download='atelier-3d-studio.png';a.href=renderer.domElement.toDataURL('image/png');
+    document.body.appendChild(a);a.click();document.body.removeChild(a);toast('عکس HD ذخیره شد');
+  }catch(e){toast('خطا در ذخیره عکس');}
+  if(was)xform.attach(was);
+}
+
+function buildAiPrompt(){
+  var names=objects.slice(0,5).map(function(o){return o.name;}).join(', ');
+  var l=LIGHTS[preset]?LIGHTS[preset].lbl:LIGHTS.day.lbl;
+  return 'Photorealistic modern interior architectural render featuring '+names+', '+l+', luxury minimalist kitchen design, travertine and fluted oak wood, brushed brass accents, 8k Octane render, soft realistic shadows';
+}
+
+function genAi(){
+  var pr=$('aiPrompt').value.trim();if(!pr){toast('پرامپت خالی است');return;}
+  var enc=encodeURIComponent(pr),seed=Math.floor(Math.random()*999999);
+  var urls=[
+    'https://image.pollinations.ai/prompt/'+enc+'?width=1024&height=640&seed='+seed+'&nologo=true',
+    'https://pollinations.ai/p/'+enc+'?width=1024&height=640&seed='+seed
+  ];
+  aiTry=0;var img=$('aiImg'),ph=$('aiPh'),dl=$('aiDl');
+  ph.style.display='block';ph.textContent='در حال تولید رندر...';img.style.display='none';dl.style.display='none';
+  img.onload=function(){ph.style.display='none';img.style.display='block';dl.href=img.src;dl.style.display='inline-flex';toast('رندر آماده شد');};
+  img.onerror=function(){aiTry++;if(aiTry<urls.length)img.src=urls[aiTry];else{ph.style.display='block';ph.textContent='سرویس Pollinations.ai در دسترس نیست. پرامپت را کپی کنید.';}};
+  img.src=urls[0];
+}
+
+function init(){
+  if(typeof THREE==='undefined'||!THREE.OrbitControls||!THREE.TransformControls||!THREE.GLTFLoader){
+    throw new Error('کتابخانه‌های Three.js بارگذاری نشدند. اتصال اینترنت را بررسی کرده و صفحه را دوباره باز کنید.');
+  }
+  var vp=$('viewport');
+  renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(vp.clientWidth||window.innerWidth,vp.clientHeight||window.innerHeight);
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  vp.appendChild(renderer.domElement);
+
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(42,(vp.clientWidth||window.innerWidth)/Math.max(1,vp.clientHeight||window.innerHeight),0.04,160);
+  orbit=new THREE.OrbitControls(camera,renderer.domElement);
+  orbit.enableDamping=true;orbit.dampingFactor=0.06;orbit.maxPolarAngle=Math.PI*0.495;
+
+  xform=new THREE.TransformControls(camera,renderer.domElement);
+  xform.size=0.85;
+  xform.addEventListener('dragging-changed',function(e){orbit.enabled=!e.value;});
+  xform.addEventListener('objectChange',function(){
+    if(selectedObjId){var o=getObjEntry(selectedObjId);if(o)renderer.render(scene,camera);}
+  });
+  scene.add(xform);
+
+  pmrem=new THREE.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
+  hemiL=new THREE.HemisphereLight(0xeef4ff,0x272b33,0.75);scene.add(hemiL);
+  keyL=new THREE.DirectionalLight(0xfff8ee,2.0);keyL.castShadow=true;keyL.shadow.mapSize.set(2048,2048);
+  var sd=6.5;keyL.shadow.camera.left=-sd;keyL.shadow.camera.right=sd;keyL.shadow.camera.top=sd;keyL.shadow.camera.bottom=-sd;keyL.shadow.bias=-0.0005;scene.add(keyL);
+  fillL=new THREE.DirectionalLight(0xb8d0f2,0.68);scene.add(fillL);
+  rimL=new THREE.DirectionalLight(0xdbe8ff,0.55);scene.add(rimL);
+
+  shadowPl=new THREE.Mesh(new THREE.CircleGeometry(18,64),new THREE.ShadowMaterial({opacity:0.36}));
+  shadowPl.rotation.x=-Math.PI/2;shadowPl.receiveShadow=true;scene.add(shadowPl);
+  gridH=new THREE.GridHelper(16,32,0x3b4454,0x1d232e);gridH.position.y=0.002;scene.add(gridH);
+  raycaster=new THREE.Raycaster();
+
+  applyLight('day');
+
+  // Seed initial tasteful kitchen vignette so the studio opens ready to edit
+  var isl=buildAsset('island');registerObject(isl.obj,isl.name,false);
+  var st=buildAsset('barstool');st.obj.position.set(-0.55,0,0.88);registerObject(st.obj,st.name,false);
+  var vp1=buildAsset('vase_plant');vp1.obj.position.set(0.55,0.9,0.08);registerObject(vp1.obj,vp1.name,false);
+  selectObject(objects[0].id,false);
+  fitCamera('iso');
+
+  var dom=renderer.domElement;
+  dom.addEventListener('pointerdown',function(e){pDown={x:e.clientX,y:e.clientY,t:performance.now()};});
+  dom.addEventListener('pointerup',function(e){
+    if(xform.dragging)return;
+    if(Math.hypot(e.clientX-pDown.x,e.clientY-pDown.y)>6||performance.now()-pDown.t>350)return;
+    var rect=dom.getBoundingClientRect();
+    var mv=new THREE.Vector2(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
+    raycaster.setFromCamera(mv,camera);
+    var roots=objects.filter(function(o){return o.visible;}).map(function(o){return o.obj;});
+    var hits=raycaster.intersectObjects(roots,true);
+    if(!hits.length)return;
+    var sid=hits[0].object.userData.studioId;
+    if(sid){
+      selectObject(sid,false);
+      var m=Array.isArray(hits[0].object.material)?hits[0].object.material[0]:hits[0].object.material;
+      if(m){selectedMatId=m.uuid;triggerPulse(m);renderMatUI();}
+      toast('انتخاب شد: '+($('selPill').textContent));
+    }
+  });
+
+  window.addEventListener('resize',function(){
+    var w=vp.clientWidth||window.innerWidth,h=Math.max(1,vp.clientHeight||window.innerHeight);
+    camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
+  });
+
+  (function loop(now){
+    requestAnimationFrame(loop);
+    if(pulse.mat){
+      var dt=(now||performance.now())-pulse.s;
+      if(dt>600){pulse.mat.emissive.setHex(pulse.oe);pulse.mat.emissiveIntensity=pulse.oi;pulse.mat=null;}
+      else{pulse.mat.emissive.setHex(0xe5b97a);pulse.mat.emissiveIntensity=Math.sin(dt/600*Math.PI)*0.4;}
+    }
+    orbit.update();renderer.render(scene,camera);
+  })();
+}
+
+function bindUI(){
+  function pick(){$('fileInput').click();}
+  $('topAddFileBtn').addEventListener('click',pick);
+  $('uploadZone').addEventListener('click',pick);
+  $('fileInput').addEventListener('change',function(e){
+    if(e.target.files){for(var i=0;i<e.target.files.length;i++)handleFile(e.target.files[i]);}
+    e.target.value='';
+  });
+  $('stClose').addEventListener('click',hideSt);
+  $('guideClose').addEventListener('click',function(){$('guideModal').classList.remove('show');});
+  $('blendHelpBtn').addEventListener('click',function(){openGuide('راهنمای تبدیل فایل .blend به .glb','مرورگرها قادر به خواندن مستقیم فایل باینری Blender (.blend) نیستند. این اسکریپت را در Blender اجرا کنید تا فایل .glb کم‌حجم با Draco بسازد:',true);});
+  $('copyBlendBtn').addEventListener('click',function(){copyText($('blendCode').textContent,'کد Blender کپی شد');});
+  $('clearSceneBtn').addEventListener('click',clearScene);
+
+  $('sheetHead').addEventListener('click',function(){sheetOpen=!sheetOpen;$('sheet').classList.toggle('collapsed',!sheetOpen);$('sheetToggleLbl').textContent=sheetOpen?'بستن':'باز کردن';});
+  document.querySelectorAll('.tbtn').forEach(function(b){b.addEventListener('click',function(){switchTab(b.getAttribute('data-tab'),false);});});
+
+  document.querySelectorAll('[data-asset]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var a=buildAsset(b.getAttribute('data-asset'));
+      registerObject(a.obj,a.name,true);toast(a.name+' اضافه شد');
+    });
+  });
+
+  document.querySelectorAll('[data-mode]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var m=b.getAttribute('data-mode');xform.setMode(m);
+      document.querySelectorAll('[data-mode]').forEach(function(x){x.classList.toggle('active',x.getAttribute('data-mode')===m);});
+    });
+  });
+  $('snapFloorBtn').addEventListener('click',function(){var e=getObjEntry(selectedObjId);if(e){groundObj(e.obj);toast('به کف چسبید');}});
+  $('dupObjBtn').addEventListener('click',function(){if(selectedObjId)duplicateObj(selectedObjId);});
+  $('delObjBtn').addEventListener('click',function(){if(selectedObjId)deleteObj(selectedObjId);});
+
+  $('resetMatBtn').addEventListener('click',function(){
+    var e=matEntries.find(function(x){return x.id===selectedMatId;});if(!e)return;
+    if(e.mat.color)e.mat.color.set(e.orig.color);
+    if(typeof e.mat.roughness==='number')e.mat.roughness=e.orig.roughness;
+    if(typeof e.mat.metalness==='number')e.mat.metalness=e.orig.metalness;
+    e.mat.side=e.orig.side;e.mat.map=e.orig.map||null;e.mat.bumpMap=e.orig.bumpMap||null;e.mat.roughnessMap=e.orig.roughnessMap||null;e.mat.bumpScale=e.orig.bumpScale||0;e.mat.userData._texPreset=null;e.mat.needsUpdate=true;renderMatUI();toast('متریال بازنشانی شد');
+  });
+  $('rSlider').addEventListener('input',function(ev){var v=parseFloat(ev.target.value);$('rVal').textContent=v.toFixed(2);var e=matEntries.find(function(x){return x.id===selectedMatId;});if(e){e.mat.roughness=v;e.mat.needsUpdate=true;}});
+  $('mSlider').addEventListener('input',function(ev){var v=parseFloat(ev.target.value);$('mVal').textContent=v.toFixed(2);var e=matEntries.find(function(x){return x.id===selectedMatId;});if(e){e.mat.metalness=v;e.mat.needsUpdate=true;}});
+  $('uploadTexBtn').addEventListener('click',function(){$('texInput').click();});
+  $('texInput').addEventListener('change',function(ev){if(ev.target.files&&ev.target.files[0])applyCustomTexture(ev.target.files[0]);ev.target.value='';});
+  $('clearTexBtn').addEventListener('click',function(){var e=matEntries.find(function(x){return x.id===selectedMatId;});clearMaterialTexture(e);});
+  $('texScaleSlider').addEventListener('input',function(ev){
+    var v=parseFloat(ev.target.value);$('texScaleVal').textContent=v.toFixed(2)+'×';
+    var e=matEntries.find(function(x){return x.id===selectedMatId;});if(!e)return;
+    e.mat.userData._texRep=v;
+    ['map','bumpMap','roughnessMap'].forEach(function(k){if(e.mat[k]){e.mat[k].repeat.set(v,v);e.mat[k].needsUpdate=true;}});
+  });
+  $('doubleSideBtn').addEventListener('click',function(){
+    var e=matEntries.find(function(x){return x.id===selectedMatId;});if(!e)return;
+    var on=e.mat.side!==THREE.DoubleSide;e.mat.side=on?THREE.DoubleSide:THREE.FrontSide;e.mat.needsUpdate=true;this.classList.toggle('on',on);
+  });
+
+  document.querySelectorAll('[data-preset]').forEach(function(b){b.addEventListener('click',function(){applyLight(b.getAttribute('data-preset'));});});
+  $('expSlider').addEventListener('input',function(ev){var v=parseFloat(ev.target.value);$('expVal').textContent=v.toFixed(2);if(renderer)renderer.toneMappingExposure=v;});
+  $('shadowToggle').addEventListener('click',function(){
+    shadows=!shadows;this.classList.toggle('on',shadows);keyL.castShadow=shadows;shadowPl.visible=shadows;
+    objects.forEach(function(it){it.obj.traverse(function(c){if(c.isMesh){c.castShadow=shadows;c.receiveShadow=shadows;}});});
+  });
+  $('gridToggle').addEventListener('click',function(){showGrid=!showGrid;this.classList.toggle('on',showGrid);gridH.visible=showGrid;});
+  document.querySelectorAll('[data-cam]').forEach(function(b){b.addEventListener('click',function(){fitCamera(b.getAttribute('data-cam'));});});
+  $('fitBtn').addEventListener('click',function(){fitCamera('iso');});
+  $('autoRotBtn').addEventListener('click',function(){autoRot=!autoRot;this.classList.toggle('on',autoRot);orbit.autoRotate=autoRot;orbit.autoRotateSpeed=1.4;});
+
+  $('snapBtn').addEventListener('click',snapshot);
+  $('openAiBtn').addEventListener('click',function(){openAiHub('render');});
+  $('aiClose').addEventListener('click',function(){$('aiModal').classList.remove('show');});
+  $('genAiBtn').addEventListener('click',genAiUpgraded);
+  $('copyPromptBtn').addEventListener('click',function(){copyText($('aiPrompt').value,'پرامپت کپی شد');});
+
+  var dd=0;
+  window.addEventListener('dragenter',function(e){e.preventDefault();dd++;$('dropOverlay').classList.add('show');});
+  window.addEventListener('dragover',function(e){e.preventDefault();});
+  window.addEventListener('dragleave',function(e){e.preventDefault();dd=Math.max(0,dd-1);if(!dd)$('dropOverlay').classList.remove('show');});
+  window.addEventListener('drop',function(e){
+    e.preventDefault();dd=0;$('dropOverlay').classList.remove('show');
+    if(e.dataTransfer&&e.dataTransfer.files){for(var i=0;i<e.dataTransfer.files.length;i++)handleFile(e.dataTransfer.files[i]);}
+  });
+  window.addEventListener('keydown',function(e){
+    if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
+    var k=e.key.toLowerCase();
+    if(k==='w'&&selectedObjId)xform.setMode('translate');
+    else if(k==='e'&&selectedObjId)xform.setMode('rotate');
+    else if(k==='r'&&selectedObjId)xform.setMode('scale');
+  });
+}
+
+/* ---- AI API, MCP Client, 1-Click Prompt-to-3D & Before/After Render ---- */
+var STORE_KEY='atelier3d_api_profiles_v2',OLD_STORE_KEY='atelier3d_ai_cfg_v1',MCP_KEY='atelier3d_mcp_cfg_v1';
+var PROVIDER_PRESETS=[
+  {id:'openrouter',name:'OpenRouter',type:'openai_compat',baseUrl:'https://openrouter.ai/api/v1',textModel:'google/gemini-2.5-flash',imageModel:'',hint:'هدر X-Title خودکار ارسال می‌شود.'},
+  {id:'gemini',name:'Google Gemini',type:'gemini',baseUrl:'https://generativelanguage.googleapis.com/v1beta',textModel:'gemini-2.5-flash',imageModel:'',hint:'پروتکل بومی Gemini API.'},
+  {id:'openai',name:'OpenAI',type:'openai_compat',baseUrl:'https://api.openai.com/v1',textModel:'gpt-4o-mini',imageModel:'gpt-image-1',hint:'پشتیبانی از gpt-image-1 / dall-e-3.'},
+  {id:'groq',name:'Groq',type:'openai_compat',baseUrl:'https://api.groq.com/openai/v1',textModel:'llama-3.3-70b-versatile',imageModel:'',hint:'استنتاج فوق‌سریع OpenAI-Compatible.'},
+  {id:'deepseek',name:'DeepSeek',type:'openai_compat',baseUrl:'https://api.deepseek.com/v1',textModel:'deepseek-chat',imageModel:'',hint:'API رسمی DeepSeek.'},
+  {id:'nebius',name:'Nebius',type:'openai_compat',baseUrl:'https://api.studio.nebius.ai/v1',textModel:'meta-llama/Llama-3.3-70B-Instruct',imageModel:'',hint:'پشتیبانی از مدل‌های متن‌باز Nebius.'},
+  {id:'together',name:'Together AI',type:'openai_compat',baseUrl:'https://api.together.xyz/v1',textModel:'meta-llama/Llama-3.3-70B-Instruct-Turbo',imageModel:'',hint:'API سازگار با OpenAI.'},
+  {id:'ollama',name:'Ollama / Local',type:'openai_compat',baseUrl:'http://localhost:11434/v1',textModel:'llama3.2',imageModel:'',hint:'کلید API اختیاری است.'},
+  {id:'custom',name:'سفارشی',type:'openai_compat',baseUrl:'',textModel:'',imageModel:'',hint:'آدرس Base URL و مدل دلخواه.'}
+];
+var apiStore={profiles:[],primaryId:null,autoFallback:true};
+var editingProfileId=null,mcpCfg={url:'',token:'',sessionId:''},replaceBeforeBuild=true;
+var ASSET_ALIASES={
+  thermowood:'thermowood',marble_sheet:'marble_sheet',floating_shelf:'shelf',shelf:'shelf',
+  base_cabinet:'cab_base',cab_base:'cab_base',upper_cabinet:'cab_upper',cab_upper:'cab_upper',
+  island:'island',cooktop:'cooktop',hood:'hood',sink:'sink',
+  faucet_brass:'faucet_brass',faucet_black:'faucet_black',faucet_chrome:'faucet_chrome',
+  barstool:'barstool',pendant:'pendant',vase:'vase_plant',vase_plant:'vase_plant'
+};
+var ALL_MARBLES=['calacatta_viola','sahara_noir','dark_emperador','nero_marquina','verde_alpi'];
+var ALL_WOODS=['american_walnut','natural_oak','smoked_oak','warm_teak'];
+
+function loadLocalCfg(){
+  try{
+    var raw=localStorage.getItem(STORE_KEY);
+    if(raw){
+      var parsed=JSON.parse(raw);
+      if(Array.isArray(parsed.profiles))apiStore.profiles=parsed.profiles;
+      apiStore.primaryId=parsed.primaryId||null;
+      apiStore.autoFallback=parsed.autoFallback!==false;
+    }else{
+      var old=localStorage.getItem(OLD_STORE_KEY);
+      if(old){
+        var o=JSON.parse(old);
+        if(o.provider==='gemini'&&o.gemKey){
+          apiStore.profiles.push({id:'pf_mig_g',label:'Gemini',type:'gemini',baseUrl:o.gemEndpoint||'https://generativelanguage.googleapis.com/v1beta',apiKey:o.gemKey,textModel:o.gemModel||'gemini-2.5-flash',imageModel:'',enabled:true});
+          apiStore.primaryId='pf_mig_g';
+        }else if(o.provider==='openai'&&o.oaKey){
+          apiStore.profiles.push({id:'pf_mig_o',label:'OpenAI',type:'openai_compat',baseUrl:o.oaBase||'https://api.openai.com/v1',apiKey:o.oaKey,textModel:o.oaTextModel||'gpt-4o-mini',imageModel:o.oaImgModel||'gpt-image-1',enabled:true});
+          apiStore.primaryId='pf_mig_o';
+        }
+      }
+    }
+  }catch(e){}
+  try{var mr=localStorage.getItem(MCP_KEY);if(mr)Object.assign(mcpCfg,JSON.parse(mr));}catch(e){}
+}
+function persistApiStore(){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(apiStore));}catch(e){}
+  syncApiBadges();
+}
+function splitKeys(raw){
+  return String(raw||'').split(/[\n,]+/).map(function(s){return s.trim();}).filter(Boolean);
+}
+function getOrderedProfiles(requireImageModel){
+  var enabled=apiStore.profiles.filter(function(p){
+    if(!p.enabled)return false;
+    if(requireImageModel&&!(p.type==='openai_compat'&&p.imageModel))return false;
+    return true;
+  });
+  if(!enabled.length)return [];
+  var priIdx=enabled.findIndex(function(p){return p.id===apiStore.primaryId;});
+  if(priIdx>0){var pri=enabled.splice(priIdx,1)[0];enabled.unshift(pri);}
+  return apiStore.autoFallback?enabled:[enabled[0]];
+}
+function syncApiBadges(){
+  var list=getOrderedProfiles(false);
+  var imgList=getOrderedProfiles(true);
+  $('profCountBadge').textContent=String(apiStore.profiles.length);
+  $('builderModeBadge').textContent=list.length?(list[0].label+(list.length>1?' + '+(list.length-1)+' یدک':'')):'پارسر هوشمند داخلی';
+  $('renderProviderLbl').textContent=imgList.length?(imgList[0].label+' ('+imgList[0].imageModel+')'):'Pollinations.ai (رایگان)';
+  $('autoFallbackToggle').classList.toggle('on',apiStore.autoFallback);
+}
+function renderPresetPills(){
+  var g=$('provPresetGrid');if(!g)return;g.innerHTML='';
+  PROVIDER_PRESETS.forEach(function(p){
+    var b=document.createElement('button');b.type='button';b.className='prov-pill';b.textContent=p.name;b.title=p.hint;
+    b.addEventListener('click',function(){
+      editingProfileId=null;
+      $('pfLabel').value=p.name;
+      $('pfType').value=p.type;
+      $('pfBase').value=p.baseUrl;
+      $('pfTextModel').value=p.textModel;
+      $('pfImgModel').value=p.imageModel;
+      setNote('apiStatus',p.name+': '+p.hint+' کلید API را وارد کرده و «ذخیره پروفایل» را بزنید.','');
+    });
+    g.appendChild(b);
+  });
+}
+function clearProfileForm(){
+  editingProfileId=null;$('pfLabel').value='';$('pfType').value='openai_compat';
+  $('pfBase').value='';$('pfKey').value='';$('pfTextModel').value='';$('pfImgModel').value='';
+}
+function loadProfileIntoForm(p){
+  editingProfileId=p.id;$('pfLabel').value=p.label||'';$('pfType').value=p.type||'openai_compat';
+  $('pfBase').value=p.baseUrl||'';$('pfKey').value=p.apiKey||'';
+  $('pfTextModel').value=p.textModel||'';$('pfImgModel').value=p.imageModel||'';
+}
+function readFormProfile(){
+  return{
+    id:editingProfileId||('pf_'+Date.now()+'_'+Math.floor(Math.random()*999)),
+    label:$('pfLabel').value.trim()||'پروفایل جدید',
+    type:$('pfType').value,
+    baseUrl:($('pfBase').value.trim()||($('pfType').value==='gemini'?'https://generativelanguage.googleapis.com/v1beta':'https://api.openai.com/v1')).replace(/\/+$/,''),
+    apiKey:$('pfKey').value.trim(),
+    textModel:$('pfTextModel').value.trim()||($('pfType').value==='gemini'?'gemini-2.5-flash':'gpt-4o-mini'),
+    imageModel:$('pfImgModel').value.trim(),
+    enabled:true
+  };
+}
+function renderProfilesList(){
+  var el=$('profilesList');if(!el)return;el.innerHTML='';
+  if(!apiStore.profiles.length){
+    el.innerHTML='<div style="font-size:10.5px;color:var(--muted);padding:6px 0">هنوز پروفایلی ذخیره نشده — از پریست‌های بالا انتخاب کنید (یا از حالت رایگان استفاده کنید).</div>';
+    syncApiBadges();return;
+  }
+  apiStore.profiles.forEach(function(p,idx){
+    var isPri=(p.id===apiStore.primaryId)||(!apiStore.primaryId&&idx===0);
+    var kc=splitKeys(p.apiKey).length;
+    var card=document.createElement('div');
+    card.className='prof-card'+(isPri?' primary':'')+(p.enabled?'':' off');
+    card.innerHTML='<div class="prof-top"><span class="prof-name">'+esc(p.label)+(isPri?' ★':'')+'</span><span class="badge">'+(p.type==='gemini'?'Gemini':'OpenAI')+(kc>1?' ×'+kc:'')+'</span></div>'+
+      '<div class="prof-meta">'+esc(p.textModel)+' • '+esc(p.baseUrl)+'</div>';
+    var acts=document.createElement('div');acts.className='prof-acts';
+    function mk(txt,cls,fn){var b=document.createElement('button');b.type='button';b.className='pact'+(cls?' '+cls:'');b.textContent=txt;b.addEventListener('click',fn);acts.appendChild(b);}
+    if(!isPri)mk('انتخاب اصلی','',function(){apiStore.primaryId=p.id;persistApiStore();renderProfilesList();});
+    mk(p.enabled?'فعال':'غیرفعال','',function(){p.enabled=!p.enabled;persistApiStore();renderProfilesList();});
+    mk('↑','',function(){if(idx>0){var t=apiStore.profiles[idx-1];apiStore.profiles[idx-1]=p;apiStore.profiles[idx]=t;persistApiStore();renderProfilesList();}});
+    mk('↓','',function(){if(idx<apiStore.profiles.length-1){var t=apiStore.profiles[idx+1];apiStore.profiles[idx+1]=p;apiStore.profiles[idx]=t;persistApiStore();renderProfilesList();}});
+    mk('ویرایش','',function(){loadProfileIntoForm(p);});
+    mk('تست','',function(){testSingleProfile(p);});
+    mk('حذف','del',function(){
+      apiStore.profiles=apiStore.profiles.filter(function(x){return x.id!==p.id;});
+      if(apiStore.primaryId===p.id)apiStore.primaryId=apiStore.profiles[0]?apiStore.profiles[0].id:null;
+      persistApiStore();renderProfilesList();
+    });
+    card.appendChild(acts);el.appendChild(card);
+  });
+  syncApiBadges();
+}
+function syncApiUI(){
+  renderPresetPills();renderProfilesList();
+  $('mcpUrl').value=mcpCfg.url||'';$('mcpToken').value=mcpCfg.token||'';
+  syncApiBadges();
+}
+function setNote(id,msg,cls){
+  var el=$(id);el.style.display='block';el.textContent=msg;el.className='st-note'+(cls?' '+cls:'');
+}
+function openAiHub(htab){
+  syncApiUI();
+  if(htab)switchHubTab(htab);
+  if(htab==='render')prepareRenderView();
+  $('aiModal').classList.add('show');
+}
+function switchHubTab(k){
+  document.querySelectorAll('.htab').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-htab')===k);});
+  document.querySelectorAll('.hpane').forEach(function(p){p.classList.toggle('active',p.id==='hp-'+k);});
+  if(k==='render')prepareRenderView();
+}
+function prepareRenderView(){
+  $('aiPrompt').value=buildAiPrompt();
+  try{
+    var was=xform.object;xform.detach();renderer.render(scene,camera);
+    $('baBefore').src=renderer.domElement.toDataURL('image/png');
+    if(was)xform.attach(was);
+  }catch(e){}
+}
+function stripJsonFence(txt){
+  var s=String(txt||'').trim();
+  s=s.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+  var i=s.indexOf('{'),j=s.lastIndexOf('}');
+  if(i>=0&&j>i)s=s.slice(i,j+1);
+  return s;
+}
+function safeNum(v,def,min,max){var n=Number(v);if(!isFinite(n))return def;return Math.max(min,Math.min(max,n));}
+function buildSceneSchemaPrompt(){
+  return 'You are a 3D kitchen & interior scene planner. Return ONLY valid JSON (no markdown explanation) with this exact shape:\n'+
+    '{"summary":"Persian 1-sentence summary","lighting":"day|golden|evening","camera":"iso|front|side|top","items":[{"type":"thermowood|marble_sheet|floating_shelf|base_cabinet|upper_cabinet|island|cooktop|hood|sink|faucet_brass|faucet_black|faucet_chrome|barstool|pendant|vase","name":"Persian label","pos":[x,y,z],"rotY":0,"scale":[1,1,1],"material":"optional marble/wood preset id","color":"optional #RRGGBB","roughness":0.5,"metalness":0.0}]}\n'+
+    'Floor is y=0, units in meters, origin at room center. Avoid overlapping furniture. Valid marble presets: '+ALL_MARBLES.join(', ')+'. Valid wood presets: '+ALL_WOODS.join(', ')+'.';
+}
+function parseOfflinePrompt(prompt){
+  var p=String(prompt||'').toLowerCase();
+  var marble='calacatta_viola',wood='american_walnut',light='day',faucet='faucet_brass',wallAccent=null;
+  if(p.includes('ساهارا')||p.includes('sahara'))marble='sahara_noir';
+  else if(p.includes('امپرادور')||p.includes('emperador'))marble='dark_emperador';
+  else if(p.includes('مارکینا')||p.includes('marquina')||p.includes('نرو'))marble='nero_marquina';
+  else if(p.includes('ورده')||p.includes('verde')||p.includes('سبز'))marble='verde_alpi';
+  else if(p.includes('کالاکاتا')||p.includes('calacatta')||p.includes('ویولا'))marble='calacatta_viola';
+  if(p.includes('بلوط دودی')||p.includes('smoked'))wood='smoked_oak';
+  else if(p.includes('بلوط')||p.includes('oak')||p.includes('ژاپندی')||p.includes('japandi'))wood='natural_oak';
+  else if(p.includes('تیک')||p.includes('teak'))wood='warm_teak';
+  else if(p.includes('گردو')||p.includes('walnut'))wood='american_walnut';
+  if(p.includes('تیره')||p.includes('شب')||p.includes('گالری')||p.includes('dark')||p.includes('evening'))light='evening';
+  else if(p.includes('طلایی')||p.includes('گرم')||p.includes('golden'))light='golden';
+  if((p.includes('مشکی')&&p.includes('شیر'))||p.includes('black faucet'))faucet='faucet_black';
+  else if(p.includes('کروم')||p.includes('chrome'))faucet='faucet_chrome';
+  if(p.includes('ماربل‌شیت')||p.includes('ماربل')||p.includes('marble'))wallAccent='marble_sheet';
+  var isL=/(?:^|\s)ال(?:\s|$|‌)/.test(p)||p.includes('l-shape')||p.includes('l shape')||p.includes('شکل ال');
+  var isJapandi=p.includes('ژاپندی')||p.includes('روشن')||p.includes('japandi');
+  var items=[
+    {type:'cab_base',name:'کابینت پایه ۱',pos:[-1.35,0,-1.45],rotY:0,material:wood},
+    {type:'cab_base',name:'کابینت پایه ۲',pos:[-0.45,0,-1.45],rotY:0,material:wood},
+    {type:'cab_base',name:'کابینت پایه ۳',pos:[0.45,0,-1.45],rotY:0,material:wood},
+    {type:'cab_base',name:'کابینت پایه ۴',pos:[1.35,0,-1.45],rotY:0,material:wood},
+    {type:'cab_upper',name:'کابینت دیواری چپ',pos:[-1.35,0,-1.55],rotY:0,material:isJapandi?wood:marble},
+    {type:'cab_upper',name:'کابینت دیواری راست',pos:[1.35,0,-1.55],rotY:0,material:isJapandi?wood:marble},
+    {type:'cooktop',name:'اجاق ۵ شعله',pos:[-0.02,0.9,-1.45],rotY:0},
+    {type:'hood',name:'هود مدرن',pos:[-0.02,0,-1.52],rotY:0},
+    {type:'thermowood',name:'ترمووال پشت چپ',pos:[-1.2,0,-1.74],rotY:0,material:wood},
+    {type:'thermowood',name:'ترمووال پشت راست',pos:[1.2,0,-1.74],rotY:0,material:wood},
+    {type:'island',name:'جزیره مرکزی',pos:[0,0,0.45],rotY:0,material:marble},
+    {type:'sink',name:'سینک دوقلو',pos:[-0.42,0.71,0.45],rotY:0},
+    {type:faucet,name:'شیر آب جزیره',pos:[-0.42,0.91,0.2],rotY:0},
+    {type:'barstool',name:'صندلی اپن ۱',pos:[-0.58,0,1.25],rotY:3.14},
+    {type:'barstool',name:'صندلی اپن ۲',pos:[0.58,0,1.25],rotY:3.14},
+    {type:'pendant',name:'لوستر آویز خطی',pos:[0,0,0.45],rotY:0},
+    {type:'vase_plant',name:'گلدان روی جزیره',pos:[0.62,0.9,0.45],rotY:0}
+  ];
+  if(isL){items.push({type:'cab_base',name:'کابینت بال ال ۱',pos:[-1.62,0,-0.65],rotY:1.57,material:wood});items.push({type:'cab_base',name:'کابینت بال ال ۲',pos:[-1.62,0,0.25],rotY:1.57,material:wood});}
+  if(wallAccent==='marble_sheet'||p.includes('ساهارا')||p.includes('کالاکاتا'))items.push({type:'marble_sheet',name:'اسلب ماربل‌شیت مرکزی',pos:[0,0,-1.75],rotY:0,material:marble});
+  if(p.includes('قفسه')||p.includes('shelf')||isJapandi)items.push({type:'shelf',name:'قفسه دیواری',pos:[1.35,0,-1.52],rotY:0,material:wood});
+  var mObj=MARBLE_PRESETS.find(function(m){return m.id===marble;});
+  var wObj=WOOD_PRESETS.find(function(w){return w.id===wood;});
+  return{summary:'صحنه '+(isL?'آشپزخانه مدرن ال':'آشپزخانه مدرن')+' با '+(mObj?mObj.name:marble)+' و '+(wObj?wObj.name:wood)+' ساخته شد ('+items.length+' عنصر).',lighting:light,camera:'iso',items:items};
+}
+function applyScenePlan(plan){
+  if(!plan||!Array.isArray(plan.items)||!plan.items.length)throw new Error('لیست عناصر صحنه معتبر نیست.');
+  if(replaceBeforeBuild)clearScene();
+  if(plan.lighting&&LIGHTS[plan.lighting])applyLight(plan.lighting);
+  var spawned=0;
+  plan.items.forEach(function(it){
+    var key=ASSET_ALIASES[String(it.type||'').toLowerCase()];if(!key)return;
+    var built=buildAsset(key),pos=Array.isArray(it.pos)?it.pos:[0,0,0],sc=Array.isArray(it.scale)?it.scale:[1,1,1];
+    built.obj.position.set(safeNum(pos[0],0,-8,8),safeNum(pos[1],0,-1,5),safeNum(pos[2],0,-8,8));
+    built.obj.rotation.y=safeNum(it.rotY,0,-Math.PI*2,Math.PI*2);
+    built.obj.scale.set(safeNum(sc[0],1,0.2,4),safeNum(sc[1],1,0.2,4),safeNum(sc[2],1,0.2,4));
+    var id=registerObject(built.obj,it.name||built.name,false),entry=getObjEntry(id);
+    if(entry&&(it.material||it.color||typeof it.roughness==='number')){
+      var pbr=MARBLE_PRESETS.concat(WOOD_PRESETS).find(function(x){return x.id===it.material;});
+      entry.obj.traverse(function(c){
+        if(!c.isMesh||!c.material)return;
+        var ms=Array.isArray(c.material)?c.material:[c.material];
+        ms.forEach(function(m){
+          var nm=(m.name||'').toLowerCase();
+          if(pbr&&(nm.includes('stone')||nm.includes('marble')||nm.includes('island')||nm.includes('counter')||nm.includes('oak')||nm.includes('wood')||nm.includes('walnut')||nm.includes('cab')||nm.includes('door')||nm.includes('thermo')||nm.includes('shelf'))){
+            var tset=getPBRTextureSet(pbr.id);
+            m.map=tset.map;m.bumpMap=tset.bumpMap;m.bumpScale=pbr.bump||0.02;m.roughnessMap=tset.roughnessMap;
+            if(m.color)m.color.setHex(0xffffff);m.roughness=pbr.rough;m.metalness=pbr.metal;
+            m.userData._texPreset=pbr.id;m.userData._texRep=pbr.rep||1;m.needsUpdate=true;
+          }else if(it.color&&/^#[0-9a-f]{6}$/i.test(it.color)&&m.color){m.color.set(it.color);m.needsUpdate=true;}
+          if(typeof it.roughness==='number'&&typeof m.roughness==='number')m.roughness=safeNum(it.roughness,0.5,0,1);
+          if(typeof it.metalness==='number'&&typeof m.metalness==='number')m.metalness=safeNum(it.metalness,0,0,1);
+        });
+      });
+    }
+    spawned++;
+  });
+  fitCamera(plan.camera||'iso');renderLayers();return spawned;
+}
+
+async function callSingleProfileText(prof,apiKey,sys,userPrompt,fetchFn){
+  var _fetch=fetchFn||fetch;
+  if(prof.type==='gemini'){
+    if(!apiKey)throw new Error('Missing Gemini API key');
+    var base=(prof.baseUrl||'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/,'');
+    var url=base+'/models/'+encodeURIComponent(prof.textModel||'gemini-2.5-flash')+':generateContent?key='+encodeURIComponent(apiKey);
+    var res=await _fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:sys+'\n\nUser request: '+userPrompt}]}],generationConfig:{temperature:0.35}})});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    var data=await res.json();
+    return (data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts[0].text)||'';
+  }
+  var base2=(prof.baseUrl||'https://api.openai.com/v1').replace(/\/+$/,'');
+  var headers={'Content-Type':'application/json'};
+  if(apiKey)headers['Authorization']='Bearer '+apiKey;
+  if(base2.indexOf('openrouter.ai')>=0)headers['X-Title']='Atelier 3D Studio';
+  var r2=await _fetch(base2+'/chat/completions',{method:'POST',headers:headers,body:JSON.stringify({model:prof.textModel||'gpt-4o-mini',messages:[{role:'system',content:sys},{role:'user',content:userPrompt}],temperature:0.35})});
+  if(!r2.ok)throw new Error('HTTP '+r2.status);
+  var d2=await r2.json();
+  return (d2.choices&&d2.choices[0]&&d2.choices[0].message&&d2.choices[0].message.content)||'';
+}
+
+async function runProfilesWithFallback(candidates,sys,userPrompt,fetchFn){
+  var errors=[];
+  for(var i=0;i<candidates.length;i++){
+    var p=candidates[i],keys=splitKeys(p.apiKey);
+    if(!keys.length)keys=[''];
+    for(var k=0;k<keys.length;k++){
+      try{
+        var txt=await callSingleProfileText(p,keys[k],sys,userPrompt,fetchFn);
+        var plan=JSON.parse(stripJsonFence(txt));
+        return{plan:plan,usedProfile:p,attemptErrors:errors};
+      }catch(err){
+        errors.push(p.label+(keys.length>1?' [#'+(k+1)+']':'')+': '+(err&&err.message||err));
+      }
+    }
+  }
+  var e=new Error(errors.join(' | ')||'هیچ پروفایل فعالی پاسخ نداد');
+  e.attemptErrors=errors;throw e;
+}
+
+async function handleBuildScene(){
+  var pr=$('scenePrompt').value.trim();
+  if(!pr){setNote('buildStatus','لطفاً ابتدا توصیف صحنه را بنویسید.','err');return;}
+  $('buildSceneBtn').disabled=true;
+  var candidates=getOrderedProfiles(false);
+  if(!candidates.length){
+    var off=parseOfflinePrompt(pr);applyScenePlan(off);
+    setNote('buildStatus','[پارسر داخلی] '+off.summary,'ok');
+    $('buildSceneBtn').disabled=false;return;
+  }
+  setNote('buildStatus','در حال ارسال به '+candidates[0].label+'...','');
+  try{
+    var res=await runProfilesWithFallback(candidates,buildSceneSchemaPrompt(),pr);
+    var cnt=applyScenePlan(res.plan);
+    var fbNote=res.attemptErrors.length?' (سوییچ خودکار پس از خطا)':'';
+    setNote('buildStatus','['+res.usedProfile.label+fbNote+'] '+(res.plan.summary||('صحنه با '+cnt+' عنصر ساخته شد.')),'ok');
+    toast('ساخته‌شده با '+res.usedProfile.label);
+  }catch(err){
+    var fb=parseOfflinePrompt(pr);applyScenePlan(fb);
+    setNote('buildStatus','همه APIها خطا دادند ('+(err.message||err)+') — با پارسر داخلی ساخته شد.','err');
+  }finally{$('buildSceneBtn').disabled=false;}
+}
+
+async function testSingleProfile(prof){
+  setNote('apiStatus','در حال تست '+prof.label+'...','');
+  try{
+    var keys=splitKeys(prof.apiKey),key=keys[0]||'';
+    var txt=await callSingleProfileText(prof,key,'Reply strictly with {"ok":true}','ping');
+    setNote('apiStatus','اتصال «'+prof.label+'» موفق بود! پاسخ: '+String(txt).slice(0,60),'ok');
+  }catch(e){
+    setNote('apiStatus','خطا در «'+prof.label+'»: '+(e.message||e)+' (CORS/کلید/مدل را بررسی کنید)','err');
+  }
+}
+
+async function mcpPost(method,params){
+  var url=$('mcpUrl').value.trim();if(!url)throw new Error('آدرس سرور MCP را وارد کنید.');
+  var headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
+  var tok=$('mcpToken').value.trim();if(tok)headers['Authorization']=tok.indexOf('Bearer ')===0?tok:'Bearer '+tok;
+  if(mcpCfg.sessionId)headers['Mcp-Session-Id']=mcpCfg.sessionId;
+  var res=await fetch(url,{method:'POST',headers:headers,body:JSON.stringify({jsonrpc:'2.0',id:Date.now(),method:method,params:params||{}})});
+  var sid=res.headers.get('Mcp-Session-Id')||res.headers.get('mcp-session-id');if(sid)mcpCfg.sessionId=sid;
+  if(!res.ok)throw new Error('HTTP '+res.status+' از سرور MCP');
+  var ct=res.headers.get('content-type')||'',raw=await res.text();
+  if(ct.indexOf('text/event-stream')>=0||raw.indexOf('data:')===0){
+    var lines=raw.split(/\r?\n/).filter(function(l){return l.indexOf('data:')===0;});
+    for(var i=lines.length-1;i>=0;i--){var j=lines[i].slice(5).trim();if(j&&j!=='[DONE]')return JSON.parse(j);}
+  }
+  return JSON.parse(raw);
+}
+async function mcpConnect(){
+  mcpCfg.url=$('mcpUrl').value.trim();mcpCfg.token=$('mcpToken').value.trim();mcpCfg.sessionId='';
+  try{localStorage.setItem(MCP_KEY,JSON.stringify({url:mcpCfg.url,token:mcpCfg.token}));}catch(e){}
+  setNote('mcpStatus','در حال ارسال initialize و دریافت ابزارها...','');$('mcpToolsList').innerHTML='';
+  try{
+    await mcpPost('initialize',{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'atelier-3d-studio',version:'1.0'}});
+    var listRes=await mcpPost('tools/list',{});
+    var tools=(listRes&&listRes.result&&listRes.result.tools)||[];
+    setNote('mcpStatus','متصل شد — '+tools.length+' ابزار MCP یافت شد.','ok');
+    tools.forEach(function(t){
+      var card=document.createElement('div');card.className='mcp-tool';
+      card.innerHTML='<strong>'+esc(t.name)+'</strong><small>'+esc(t.description||'بدون توضیح')+'</small>';
+      var ta=document.createElement('textarea');ta.rows=2;ta.value='{}';ta.style.fontSize='10.5px';
+      var run=document.createElement('button');run.type='button';run.className='btn btn-accent btn-sm mt';run.textContent='اجرای ابزار (Run Tool)';
+      run.addEventListener('click',async function(){
+        try{
+          var out=await mcpPost('tools/call',{name:t.name,arguments:JSON.parse(ta.value||'{}')});
+          $('mcpResp').style.display='block';$('mcpResp').textContent=JSON.stringify(out,null,2);toast('ابزار '+t.name+' اجرا شد');
+        }catch(err){$('mcpResp').style.display='block';$('mcpResp').textContent='خطا: '+(err.message||err);}
+      });
+      card.appendChild(ta);card.appendChild(run);$('mcpToolsList').appendChild(card);
+    });
+  }catch(err){
+    setNote('mcpStatus','خطا در اتصال MCP: '+(err.message||err)+' — هدر Access-Control-Allow-Origin را روی سرور بررسی کنید.','err');
+  }
+}
+
+async function genAiUpgraded(){
+  prepareRenderView();
+  var pr=$('aiPrompt').value.trim();if(!pr){toast('پرامپت خالی است');return;}
+  var img=$('aiImg'),ph=$('aiPh'),dl=$('aiDl');
+  ph.style.display='flex';ph.textContent='در حال تولید رندر آنلاین...';
+  $('baLine').style.display='none';$('baRange').style.display='none';dl.style.display='none';
+  var imgProfs=getOrderedProfiles(true);
+  for(var i=0;i<imgProfs.length;i++){
+    var p=imgProfs[i],key=splitKeys(p.apiKey)[0]||'';
+    try{
+      var h={'Content-Type':'application/json'};if(key)h['Authorization']='Bearer '+key;
+      var res=await fetch(p.baseUrl.replace(/\/+$/,'')+'/images/generations',{method:'POST',headers:h,body:JSON.stringify({model:p.imageModel,prompt:pr,size:'1024x1024'})});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      var d=await res.json(),item=d&&d.data&&d.data[0];
+      var src=item&&(item.url||(item.b64_json?'data:image/png;base64,'+item.b64_json:''));
+      if(!src)throw new Error('تصویری برنگشت');
+      img.src=src;ph.style.display='none';$('baLine').style.display='block';$('baRange').style.display='block';dl.href=src;dl.style.display='inline-flex';toast('رندر با '+p.label+' آماده شد');return;
+    }catch(e){ph.textContent='خطا در '+p.label+' ('+(e.message||e)+') — تلاش با گزینه بعدی...';}
+  }
+  var enc=encodeURIComponent(pr),seed=Math.floor(Math.random()*999999);
+  var urls=['https://image.pollinations.ai/prompt/'+enc+'?width=1024&height=640&seed='+seed+'&nologo=true','https://pollinations.ai/p/'+enc+'?width=1024&height=640&seed='+seed];
+  aiTry=0;
+  img.onload=function(){ph.style.display='none';$('baLine').style.display='block';$('baRange').style.display='block';dl.href=img.src;dl.style.display='inline-flex';toast('رندر Pollinations.ai آماده شد');};
+  img.onerror=function(){aiTry++;if(aiTry<urls.length)img.src=urls[aiTry];else{ph.style.display='flex';ph.textContent='اتصال به Pollinations.ai برقرار نشد. می‌توانید پرامپت را کپی کنید.';}};
+  img.src=urls[0];
+}
+
+function bindAiHub(){
+  loadLocalCfg();syncApiUI();
+  $('aiGearBtn').addEventListener('click',function(){openAiHub('api');});
+  $('navAiBtn').addEventListener('click',function(){openAiHub('prompt');});
+  document.querySelectorAll('.htab').forEach(function(b){b.addEventListener('click',function(){switchHubTab(b.getAttribute('data-htab'));});});
+  document.querySelectorAll('[data-starter]').forEach(function(b){b.addEventListener('click',function(){$('scenePrompt').value=b.getAttribute('data-starter');});});
+  $('replaceSceneToggle').addEventListener('click',function(){replaceBeforeBuild=!replaceBeforeBuild;this.classList.toggle('on',replaceBeforeBuild);});
+  $('buildSceneBtn').addEventListener('click',handleBuildScene);
+  $('saveProfileBtn').addEventListener('click',function(){
+    var pf=readFormProfile();
+    var idx=apiStore.profiles.findIndex(function(x){return x.id===pf.id;});
+    if(idx>=0)apiStore.profiles[idx]=pf;else apiStore.profiles.push(pf);
+    if(!apiStore.primaryId)apiStore.primaryId=pf.id;
+    persistApiStore();renderProfilesList();clearProfileForm();
+    setNote('apiStatus','پروفایل «'+pf.label+'» ذخیره شد.','ok');toast('پروفایل ذخیره شد');
+  });
+  $('testFormBtn').addEventListener('click',function(){testSingleProfile(readFormProfile());});
+  $('newProfileBtn').addEventListener('click',clearProfileForm);
+  $('autoFallbackToggle').addEventListener('click',function(){apiStore.autoFallback=!apiStore.autoFallback;persistApiStore();});
+  $('mcpConnectBtn').addEventListener('click',mcpConnect);
+  $('mcpSaveBtn').addEventListener('click',function(){
+    mcpCfg.url=$('mcpUrl').value.trim();mcpCfg.token=$('mcpToken').value.trim();
+    try{localStorage.setItem(MCP_KEY,JSON.stringify({url:mcpCfg.url,token:mcpCfg.token}));}catch(e){}
+    toast('اطلاعات MCP ذخیره شد');
+  });
+  $('baRange').addEventListener('input',function(){
+    var v=this.value;$('aiImg').style.clipPath='inset(0 0 0 '+(100-v)+'%)';$('baLine').style.left=v+'%';
+  });
+}
+
+window.addEventListener('DOMContentLoaded',function(){
+  try{bindUI();bindAiHub();init();}
+  catch(err){showSt('خطا در راه‌اندازی آتلیه سه‌بعدی',(err&&err.message)||'WebGL یا کتابخانه‌ها در دسترس نیستند.',true);}
+});
+})();
+</script>
+</body>
+</html>
